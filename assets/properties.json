@@ -1,0 +1,1833 @@
+[
+  {
+    "id": 1343225856,
+    "area": 0,
+    "key": "ID_DRIVE_TOTAL_MILE_VALUE",
+    "getter": "GET_DRIVE_TOTAL_MILE_VALUE",
+    "group": "energy"
+  },
+  {
+    "id": 1360003328,
+    "area": 0,
+    "key": "ID_DRIVE_REEV_TOTAL_MILE_VALUE",
+    "getter": "GET_NAMED_PROPERTY_CANDIDATE",
+    "group": "energy",
+    "candidate": true
+  },
+  {
+    "id": 1074885632,
+    "area": 0,
+    "key": "ID_EV_CHARGE_PORT_OPEN",
+    "getter": "GET_ID_EV_CHARGE_PORT_OPEN",
+    "group": "energy"
+  },
+  {
+    "id": 1074989824,
+    "area": 0,
+    "key": "ID_ENERGY_WIRELESS_CHRG_SWITCH",
+    "getter": "GET_RIGHT_WIRELS_CHARGE",
+    "group": "energy",
+    "manual_only": true
+  },
+  {
+    "id": 1075848192,
+    "area": 0,
+    "key": "ID_ENERGY_RECYCLER_PERCENT_VALUE",
+    "getter": "GET_CONTROL_ENERGY_RECYCLER_MODE",
+    "group": "energy"
+  },
+  {
+    "id": 1075848448,
+    "area": 0,
+    "key": "ID_ENERGY_EPB_STATUS",
+    "getter": "GET_CONTROL_EPB",
+    "group": "energy",
+    "manual_only": true
+  },
+  {
+    "id": 1081083648,
+    "area": 1,
+    "key": "ID_OTHER_WIRELS_CHARGE_STATUS",
+    "getter": "GET_WIRELS_CHARGE",
+    "group": "energy"
+  },
+  {
+    "id": 1081083648,
+    "area": 4,
+    "key": "ID_OTHER_WIRELS_CHARGE_STATUS",
+    "getter": "GET_WIRELESS_CHARGE_FEED_BACK_FRONT_WINDSHIELD_ROW_1_RIGHT",
+    "group": "energy",
+    "manual_only": true
+  },
+  {
+    "id": 1091601920,
+    "area": 0,
+    "key": "ID_ENERGY_MANAGER_MODE",
+    "getter": "GET_CONTROL_ENERGY_MANAGER_MODE",
+    "group": "energy"
+  },
+  {
+    "id": 1092636672,
+    "area": 0,
+    "key": "ID_ENERGY_VEHICLE_CNSE_STATUS",
+    "getter": "GET_VEH_EGY_CNSE_INFO",
+    "group": "energy"
+  },
+  {
+    "id": 1092637952,
+    "area": 0,
+    "key": "ID_ENERGY_REMAINING_MILEAGE_STATE",
+    "getter": "GET_ID_ENERGY_REMAINING_MILEAGE_STATE",
+    "group": "energy",
+    "manual_only": true
+  },
+  {
+    "id": 1093693952,
+    "area": 0,
+    "key": "ID_ENERGY_REEV_OPER_STATUS",
+    "getter": "GET_ENERGY_REEV_OPER_STATUS",
+    "group": "energy"
+  },
+  {
+    "id": 1093739520,
+    "area": 0,
+    "key": "ID_ENERGY_VEHICLE_FUEL_STATUS",
+    "getter": "GET_ENERGY_VEHICLE_FUEL_STATUS",
+    "group": "energy"
+  },
+  {
+    "id": 1097863424,
+    "area": 1,
+    "key": "ID_OTHER_WIRELESS_CHARGE_FEED_BACK",
+    "getter": "GET_WIRELESS_CHARGE_FEED_BACK_WINDOW_REAR_WINDSHIELD",
+    "group": "energy"
+  },
+  {
+    "id": 1097863424,
+    "area": 2,
+    "key": "ID_OTHER_WIRELESS_CHARGE_FEED_BACK",
+    "getter": "GET_BACK_OTHER_WIRELESS_CHARGE_FEED_BACK",
+    "group": "energy",
+    "manual_only": true
+  },
+  {
+    "id": 1100154368,
+    "area": 0,
+    "key": "ID_ENERGY_BCU_STATUS",
+    "getter": "GET_ENERGY_BCU_STATUS",
+    "group": "energy"
+  },
+  {
+    "id": 1100449792,
+    "area": 0,
+    "key": "ID_ENERGY_PTLAMP_STATUS",
+    "getter": "GET_ENERGY_PTLAMP_STATUS",
+    "group": "energy"
+  },
+  {
+    "id": 1343226624,
+    "area": 0,
+    "key": "ID_ENERGY_SMART_ENERGY_VALUE",
+    "getter": "GET_AI_FUEL_SAVE_VALUE",
+    "group": "energy",
+    "manual_only": true
+  },
+  {
+    "id": 356516106,
+    "area": 0,
+    "key": "INFO_DRIVER_SEAT",
+    "getter": "GET_CONTROL_GUEST_DRIVER_TIRED_STATUS",
+    "group": "assist",
+    "manual_only": true
+  },
+  {
+    "id": 1074963968,
+    "area": 0,
+    "key": "ID_OTHER_BDW_FCT_SWITCH",
+    "getter": "GET_BDW_FCT_SWITCH",
+    "group": "assist"
+  },
+  {
+    "id": 1075025920,
+    "area": 0,
+    "key": "ID_ADAS_LOW_POWER_STATUS",
+    "getter": "GET_HU_LOW_POWER",
+    "group": "assist",
+    "manual_only": true
+  },
+  {
+    "id": 1083244800,
+    "area": 0,
+    "key": "ID_DRIVE_ROLLER_BENCH_MODE",
+    "getter": "GET_CONTROL_ROLLER_BENCH_TEST_MODE",
+    "group": "assist",
+    "manual_only": true
+  },
+  {
+    "id": 1083250176,
+    "area": 0,
+    "key": "ID_TRAIL_MODE",
+    "getter": "GET_TRAIL_MODE",
+    "group": "assist",
+    "manual_only": true
+  },
+  {
+    "id": 1091589376,
+    "area": 0,
+    "key": "ID_ADAS_FM_IACC_SWITCH",
+    "getter": "GET_HU_IACC_FAM_LR_RD_MOD_SWT",
+    "group": "assist",
+    "manual_only": true
+  },
+  {
+    "id": 1091590400,
+    "area": 0,
+    "key": "ID_ADAS_APA_FCTN_STATUS",
+    "getter": "GET_ADAS_APA_FCTN_STATUS",
+    "group": "assist",
+    "manual_only": true
+  },
+  {
+    "id": 1093667072,
+    "area": 0,
+    "key": "ID_ADAS_AD_LEARN_NAVIGATE_SWITCH",
+    "getter": "GET_SELF_LRNG",
+    "group": "assist",
+    "manual_only": true
+  },
+  {
+    "id": 1093682176,
+    "area": 0,
+    "key": "ID_ADAS_BSD_SWITCH",
+    "getter": "GET_HU_BSD_LCA_ON_OFF",
+    "group": "assist",
+    "manual_only": true
+  },
+  {
+    "id": 1093682944,
+    "area": 0,
+    "key": "ID_ADAS_SEA_SWITCH",
+    "getter": "GET_HU_SEA_ON_OFF",
+    "group": "assist",
+    "manual_only": true
+  },
+  {
+    "id": 1098926080,
+    "area": 0,
+    "key": "ID_ADAS_ASS_DRIVE_MODE",
+    "getter": "GET_ADAS_ASS_DRIVE_MODE",
+    "group": "assist",
+    "manual_only": true
+  },
+  {
+    "id": 1098993664,
+    "area": 0,
+    "key": "ID_ADAS_CRUISE_STATUS",
+    "getter": "GET_HU_CURISE_MODE",
+    "group": "assist",
+    "manual_only": true
+  },
+  {
+    "id": 1099003392,
+    "area": 0,
+    "key": "ID_ADAS_SECURE_STATUS",
+    "getter": "GET_HU_FORWARD_COLLI_AST_TYPE",
+    "group": "assist",
+    "manual_only": true
+  },
+  {
+    "id": 1099007488,
+    "area": 0,
+    "key": "ID_ADAS_PARKING_STATUS",
+    "getter": "GET_HU_AMENITY_PARKING_ENABLE",
+    "group": "assist",
+    "manual_only": true
+  },
+  {
+    "id": 1100026368,
+    "area": 0,
+    "key": "ID_DRIVE_ROOLER_BENCH_STATUS",
+    "getter": "GET_CONTROL_ROLLER_BENCH_STATUS",
+    "group": "assist",
+    "manual_only": true
+  },
+  {
+    "id": 1100452352,
+    "area": 0,
+    "key": "ID_ADAS_REDLIGHT_REMINDE_MODE",
+    "getter": "GET_ADAS_REDLIGHT_REMINDE_MODE",
+    "group": "assist",
+    "manual_only": true
+  },
+  {
+    "id": 1100453376,
+    "area": 0,
+    "key": "ID_ADAS_APA_SPEED_MODE",
+    "getter": "GET_HU_APA_SPEED_REQ",
+    "group": "assist",
+    "manual_only": true
+  },
+  {
+    "id": 1100514816,
+    "area": 0,
+    "key": "ID_ADAS_APA_PREFER_MODE",
+    "getter": "GET_HU_AUTO_PARK_REQ",
+    "group": "assist",
+    "manual_only": true
+  },
+  {
+    "id": 1880109568,
+    "area": 0,
+    "key": "ID_ADAS_SMART_FUSION_STATUS",
+    "getter": "GET_SMART_DRIVE_STATUS",
+    "group": "assist",
+    "manual_only": true
+  },
+  {
+    "id": 322964422,
+    "area": 1,
+    "key": "WINDSHIELD_WIPERS_STATE",
+    "getter": "GET_FRONT_WINDSHIELD_STATUS",
+    "group": "body",
+    "manual_only": true
+  },
+  {
+    "id": 322964422,
+    "area": 2,
+    "key": "WINDSHIELD_WIPERS_STATE",
+    "getter": "GET_REAR_LOGIC_STATUS",
+    "group": "body",
+    "manual_only": true
+  },
+  {
+    "id": 1074829056,
+    "area": 16,
+    "key": "ID_DOOR_CHILD_LOCK_STATUS",
+    "getter": "GET_CONTROL_CHILD_ALL_LOCK",
+    "group": "body"
+  },
+  {
+    "id": 1074868736,
+    "area": 0,
+    "key": "ID_WINDOW_SUN_SHADE_STATUS",
+    "getter": "GET_WINDOW_SUN_SHADE_STATUS_JST_TYPE",
+    "group": "body",
+    "manual_only": true
+  },
+  {
+    "id": 1074873088,
+    "area": 0,
+    "key": "ID_WINDOW_SUN_SHADE_LEARN_STATUS",
+    "getter": "GET_CONTROL_SUN_SHADE_SELF_LEARN",
+    "group": "body",
+    "manual_only": true
+  },
+  {
+    "id": 1074891008,
+    "area": 0,
+    "key": "ID_OTHER_REAR_SCREEN_LOCK_STATUS",
+    "getter": "GET_SET_REAR_SCREEN_LOCK",
+    "group": "body",
+    "manual_only": true
+  },
+  {
+    "id": 1074893824,
+    "area": 0,
+    "key": "ID_DOOR_TAIL_GATE_LOCK_STATUS",
+    "getter": "GET_CONTROL_TAIL_GATE_LOCK_STATUS",
+    "group": "body"
+  },
+  {
+    "id": 1075052544,
+    "area": 0,
+    "key": "ID_WIPER_AUTO_DISABLE_STATUS",
+    "getter": "GET_WIPER_AUTO_DISABLE_STATUS",
+    "group": "body",
+    "manual_only": true
+  },
+  {
+    "id": 1075840000,
+    "area": 2,
+    "key": "ID_WIPER_WASH_STATUS",
+    "getter": "GET_CONTROL_REAR_WIPER_WASH",
+    "group": "body",
+    "manual_only": true
+  },
+  {
+    "id": 1075862528,
+    "area": 0,
+    "key": "ID_WINDOW_LOCK_STATUS",
+    "getter": "GET_ALL_WINDOW_LOCK",
+    "group": "body"
+  },
+  {
+    "id": 1075862528,
+    "area": 1,
+    "key": "ID_WINDOW_LOCK_STATUS",
+    "getter": "GET_WINDOW_LOCK_STATUS_FRONT_WINDSHIELD",
+    "group": "body",
+    "manual_only": true
+  },
+  {
+    "id": 1075862528,
+    "area": 64,
+    "key": "ID_WINDOW_LOCK_STATUS",
+    "getter": "GET_CONTROL_CO_WINDOW_LOCK",
+    "group": "body"
+  },
+  {
+    "id": 1075862528,
+    "area": 256,
+    "key": "ID_WINDOW_LOCK_STATUS",
+    "getter": "GET_CONTROL_LEFT_BACK_WINDOW_LOCK",
+    "group": "body"
+  },
+  {
+    "id": 1075862528,
+    "area": 1024,
+    "key": "ID_WINDOW_LOCK_STATUS",
+    "getter": "GET_CONTROL_RIGHT_BACK_WINDOW_LOCK",
+    "group": "body"
+  },
+  {
+    "id": 1075862528,
+    "area": 65536,
+    "key": "ID_WINDOW_LOCK_STATUS",
+    "getter": "GET_WINDOW_LOCK_STATUS_TOP_1",
+    "group": "body",
+    "manual_only": true
+  },
+  {
+    "id": 1075868672,
+    "area": 0,
+    "key": "ID_WIPER_AUTO_REAR_STATUS",
+    "getter": "GET_CONTROL_RVS_AUTO_REAR_WIPER",
+    "group": "body",
+    "manual_only": true
+  },
+  {
+    "id": 1076038656,
+    "area": 0,
+    "key": "ID_WINDOW_AUTO_LOCK_STATUS",
+    "getter": "GET_CONTROL_LOCK_AUTO_CLOSE_STATUS",
+    "group": "body",
+    "manual_only": true
+  },
+  {
+    "id": 1076050944,
+    "area": 0,
+    "key": "ID_WINDOW_RAIN_CLOSE_STATUS",
+    "getter": "GET_CONTROL_RAIN_CLOSE_STATUS",
+    "group": "body",
+    "manual_only": true
+  },
+  {
+    "id": 1077937408,
+    "area": 0,
+    "key": "ID_MIRROR_AUTO_FOLD_STATUS",
+    "getter": "GET_REARVIEW_MIRROR",
+    "group": "body",
+    "manual_only": true
+  },
+  {
+    "id": 1077938176,
+    "area": 0,
+    "key": "ID_MIRROR_PARK_ASS_STATUS",
+    "getter": "GET_REARVIEW_MIRROR_REVERSEFLIPDOWNMIRROR",
+    "group": "body",
+    "manual_only": true
+  },
+  {
+    "id": 1079144960,
+    "area": 0,
+    "key": "ID_DOOR_MOT_WIN_LOCK_STATUS",
+    "getter": "GET_CONTROL_MOT_WIN_LOCK",
+    "group": "body",
+    "manual_only": true
+  },
+  {
+    "id": 1080034816,
+    "area": 2,
+    "key": "ID_MIRROR_DEFROSTER_STATUS",
+    "getter": "GET_MIRROR_DEFROSTER_STATUS",
+    "group": "climate"
+  },
+  {
+    "id": 1080034816,
+    "area": 32,
+    "key": "ID_MIRROR_DEFROSTER_STATUS",
+    "getter": "GET_MIRROR_DEFROSTER_STATUS_ROW2",
+    "group": "climate"
+  },
+  {
+    "id": 1080365568,
+    "area": 0,
+    "key": "ID_DOOR_FRT_GATE_PHYSICS_STATUS",
+    "getter": "GET_ID_DOOR_FRT_GATE_PHYSICS_STATUS",
+    "group": "body"
+  },
+  {
+    "id": 1081086464,
+    "area": 0,
+    "key": "ID_DOOR_TRUNK_STATUS",
+    "getter": "GET_ID_DOOR_TRUNK_STATUS",
+    "group": "body"
+  },
+  {
+    "id": 1081164032,
+    "area": 0,
+    "key": "ID_DOOR_UNLOCK_MODE",
+    "getter": "GET_CONTROL_UNLOCK_MODE",
+    "group": "body",
+    "manual_only": true
+  },
+  {
+    "id": 1082214144,
+    "area": 0,
+    "key": "ID_DOOR_TRUNK_OPEN_MAX_VALUE",
+    "getter": "GET_CONTROL_BACK_TRUNK_DOOR_OPEN_MAX_ANGLE",
+    "group": "body",
+    "manual_only": true
+  },
+  {
+    "id": 1083314176,
+    "area": 0,
+    "key": "ID_DOOR_TRUNK_WIN_STATUS",
+    "getter": "GET_ID_DOOR_TRUNK_WIN_STATUS",
+    "group": "body",
+    "manual_only": true
+  },
+  {
+    "id": 1093687552,
+    "area": 0,
+    "key": "ID_WINDOW_SUNSHADE_CONTROL_STATUS",
+    "getter": "GET_WINDOW_SUNSHADE_CONTROL_STATUS",
+    "group": "body",
+    "manual_only": true
+  },
+  {
+    "id": 1093689600,
+    "area": 16,
+    "key": "ID_WINDOW_KEY_LOCK_STATUS",
+    "getter": "GET_WINDOW_KEY_LOCK_STATUS_ROW_1_LEFT",
+    "group": "body",
+    "manual_only": true
+  },
+  {
+    "id": 1093689600,
+    "area": 64,
+    "key": "ID_WINDOW_KEY_LOCK_STATUS",
+    "getter": "GET_WINDOW_KEY_LOCK_STATUS_ROW_1_RIGHT",
+    "group": "body",
+    "manual_only": true
+  },
+  {
+    "id": 1093689600,
+    "area": 256,
+    "key": "ID_WINDOW_KEY_LOCK_STATUS",
+    "getter": "GET_WINDOW_KEY_LOCK_STATUS_ROW_2_LEFT",
+    "group": "body",
+    "manual_only": true
+  },
+  {
+    "id": 1093689600,
+    "area": 1024,
+    "key": "ID_WINDOW_KEY_LOCK_STATUS",
+    "getter": "GET_WINDOW_KEY_LOCK_STATUS_ROW_2_RIGHT",
+    "group": "body",
+    "manual_only": true
+  },
+  {
+    "id": 1093747969,
+    "area": 0,
+    "key": "ID_WIPER_HARD_REPAIR_STATUS",
+    "getter": "GET_CONTROL_WIPER_OPTION",
+    "group": "body"
+  },
+  {
+    "id": 1095919616,
+    "area": 0,
+    "key": "ID_DOOR_BACK_MOT_STATUS",
+    "getter": "GET_ID_DOOR_MOT_WIN_POS_VALUE",
+    "group": "body",
+    "manual_only": true
+  },
+  {
+    "id": 1098986752,
+    "area": 536870912,
+    "key": "ID_DOOR_POS_VALUE",
+    "getter": "GET_GET_ID_DOOR_TRUNK_POS",
+    "group": "body"
+  },
+  {
+    "id": 1100293633,
+    "area": 2,
+    "key": "ID_WINDOW_AUTO_WIND_UNLOCK_SWITCH",
+    "getter": "GET_WINDOW_AUTO_WIND_UNLOCK_SWITCH",
+    "group": "body",
+    "manual_only": true
+  },
+  {
+    "id": 1100293665,
+    "area": 0,
+    "key": "ID_WINDOW_LONG_PRESS_AUTO_WIND",
+    "getter": "GET_WINDOW_LONG_PRESS_AUTO_WIND",
+    "group": "body",
+    "manual_only": true
+  },
+  {
+    "id": 1100293666,
+    "area": 0,
+    "key": "ID_WINDOW_VENT_MODE",
+    "getter": "GET_WINDOW_VENT_MODE",
+    "group": "body",
+    "manual_only": true
+  },
+  {
+    "id": 1100449024,
+    "area": 0,
+    "key": "ID_DOOR_KEY_SET_STATUS",
+    "getter": "GET_ID_DOOR_KEY_SET_STATUS",
+    "group": "body"
+  },
+  {
+    "id": 1100505088,
+    "area": 0,
+    "key": "ID_WINDOW_ALL_LOCK_STATE",
+    "getter": "GET_CONTROL_WINDOWS_WELCOME",
+    "group": "body",
+    "manual_only": true
+  },
+  {
+    "id": 1100505344,
+    "area": 2,
+    "key": "ID_WINDOW_LINK_WINDOW_STATE",
+    "getter": "GET_WINDOW_LINK_WINDOW_STATE",
+    "group": "body",
+    "manual_only": true
+  },
+  {
+    "id": 1100506112,
+    "area": 16,
+    "key": "ID_WINDOW_POSITION",
+    "getter": "GET_ID_WINDOW_ROW_1_LEFT_POSITION",
+    "group": "body"
+  },
+  {
+    "id": 1100506112,
+    "area": 64,
+    "key": "ID_WINDOW_POSITION",
+    "getter": "GET_ID_WINDOW_ROW_1_RIGHT_POSITION",
+    "group": "body"
+  },
+  {
+    "id": 1100506112,
+    "area": 256,
+    "key": "ID_WINDOW_POSITION",
+    "getter": "GET_ID_WINDOW_ROW_2_LEFT_POSITION",
+    "group": "body"
+  },
+  {
+    "id": 1100506112,
+    "area": 1024,
+    "key": "ID_WINDOW_POSITION",
+    "getter": "GET_ID_WINDOW_ROW_2_RIGHT_POSITION",
+    "group": "body"
+  },
+  {
+    "id": 1100506112,
+    "area": 65536,
+    "key": "ID_WINDOW_POSITION",
+    "getter": "GET_ID_WINDOW_TOP_1_POSITION",
+    "group": "body"
+  },
+  {
+    "id": 1100506880,
+    "area": 0,
+    "key": "ID_MIRROR_FOLD_STATE",
+    "getter": "GET_REARVIEW_MIRROR_FOLD_STATE",
+    "group": "body",
+    "manual_only": true
+  },
+  {
+    "id": 1100506880,
+    "area": 1,
+    "key": "ID_MIRROR_FOLD_STATE",
+    "getter": "GET_ID_MIRROR_LEFT_Y_POS",
+    "group": "body",
+    "manual_only": true
+  },
+  {
+    "id": 1100506880,
+    "area": 2,
+    "key": "ID_MIRROR_FOLD_STATE",
+    "getter": "GET_ID_MIRROR_RIGHT_Y_POS",
+    "group": "body",
+    "manual_only": true
+  },
+  {
+    "id": 1100509441,
+    "area": 1,
+    "key": "ID_WIPER_HARD_SWITCH",
+    "getter": "GET_ID_WIPER_HARD_SWITCH",
+    "group": "body",
+    "manual_only": true
+  },
+  {
+    "id": 1100511488,
+    "area": 1,
+    "key": "ID_DOOR_OPEN_STATUS",
+    "getter": "GET_DOOR_OPEN_STATUS_ROW_1_LEFT",
+    "group": "body"
+  },
+  {
+    "id": 1100511488,
+    "area": 4,
+    "key": "ID_DOOR_OPEN_STATUS",
+    "getter": "GET_DOOR_OPEN_STATUS_ROW_1_RIGHT",
+    "group": "body"
+  },
+  {
+    "id": 1100511488,
+    "area": 16,
+    "key": "ID_DOOR_OPEN_STATUS",
+    "getter": "GET_DOOR_OPEN_STATUS_ROW_2_LEFT",
+    "group": "body"
+  },
+  {
+    "id": 1100511488,
+    "area": 64,
+    "key": "ID_DOOR_OPEN_STATUS",
+    "getter": "GET_DOOR_OPEN_STATUS_ROW_2_RIGHT",
+    "group": "body"
+  },
+  {
+    "id": 1100517632,
+    "area": 0,
+    "key": "ID_DOOR_CINCH_STATUS",
+    "getter": "GET_MULTI_SET_DOOR_CINCH_STATUS_FL",
+    "group": "body",
+    "manual_only": true
+  },
+  {
+    "id": 1100517634,
+    "area": 0,
+    "key": "ID_DOOR_PARKING_LOCK_STATUS",
+    "getter": "GET_CONTROL_UNLOCK_IN_PARKING",
+    "group": "body"
+  },
+  {
+    "id": 291505923,
+    "area": 0,
+    "key": "ENV_OUTSIDE_TEMPERATURE",
+    "getter": "GET_OUTSIDE_AIR_TEMP",
+    "group": "climate",
+    "manual_only": true
+  },
+  {
+    "id": 354419975,
+    "area": 1,
+    "key": "HVAC_MAX_DEFROST_ON",
+    "getter": "GET_MAX_DEFROST",
+    "group": "climate",
+    "manual_only": true
+  },
+  {
+    "id": 354419978,
+    "area": 32,
+    "key": "HVAC_AUTO_ON",
+    "getter": "GET_ZONED_AUTOMATIC_MODE_ON",
+    "group": "climate",
+    "manual_only": true
+  },
+  {
+    "id": 356517121,
+    "area": 1,
+    "key": "HVAC_FAN_DIRECTION",
+    "getter": "GET_ZONED_FAN_DIRECTION",
+    "group": "climate",
+    "manual_only": true
+  },
+  {
+    "id": 356517121,
+    "area": 32,
+    "key": "HVAC_FAN_DIRECTION",
+    "getter": "GET_AC_REAR_BLOW_MODE",
+    "group": "climate",
+    "manual_only": true
+  },
+  {
+    "id": 358614274,
+    "area": 0,
+    "key": "HVAC_TEMPERATURE_CURRENT",
+    "getter": "GET_ZONED_TEMP_ACTUAL",
+    "group": "climate",
+    "manual_only": true
+  },
+  {
+    "id": 358614275,
+    "area": 0,
+    "key": "HVAC_TEMPERATURE_SET",
+    "getter": "GET_ZONED_TEMP_SETPOINT",
+    "group": "climate",
+    "manual_only": true
+  },
+  {
+    "id": 1080035584,
+    "area": 1,
+    "key": "ID_AC_FAN_SPEED_VALUE",
+    "getter": "GET_ZONED_FAN_SPEED_SETPOINT",
+    "group": "climate"
+  },
+  {
+    "id": 1080035584,
+    "area": 16,
+    "key": "ID_AC_FAN_SPEED_VALUE",
+    "getter": "GET_ZONED_FAN_SPEED_SETPOINT_ROW2_LEFT",
+    "group": "climate",
+    "manual_only": true
+  },
+  {
+    "id": 1080037888,
+    "area": 1,
+    "key": "ID_AC_TMP_VALUE",
+    "getter": "GET_AC_TMP_VALUE",
+    "group": "climate"
+  },
+  {
+    "id": 1080037888,
+    "area": 4,
+    "key": "ID_AC_TMP_VALUE",
+    "getter": "GET_AC_TMP_VALUE_RIGHT",
+    "group": "climate"
+  },
+  {
+    "id": 1080039680,
+    "area": 1,
+    "key": "ID_AC_ON_SWITCH",
+    "getter": "GET_ZONED_AC_ON",
+    "group": "climate"
+  },
+  {
+    "id": 1080041472,
+    "area": 0,
+    "key": "ID_AC_CIRCLE_MODE",
+    "getter": "GET_AC_CIRCLE_MODE",
+    "group": "climate"
+  },
+  {
+    "id": 1080042496,
+    "area": 0,
+    "key": "ID_AC_MAX_REFRIGERATION_MODE",
+    "getter": "GET_AC_MAX_REFRIGERATION_MODE",
+    "group": "climate"
+  },
+  {
+    "id": 1080045568,
+    "area": 0,
+    "key": "ID_AC_TEMP_REGION_SYNC_MODE",
+    "getter": "GET_AC_TEMP_REGION_SYNC_MODE",
+    "group": "climate"
+  },
+  {
+    "id": 1080046080,
+    "area": 2,
+    "key": "ID_AC_AUTO_MODE",
+    "getter": "GET_AUTO_MODE",
+    "group": "climate"
+  },
+  {
+    "id": 1080050176,
+    "area": 0,
+    "key": "ID_AC_MAX_HOT_MODE",
+    "getter": "GET_AC_MAX_HOT_MODE",
+    "group": "climate"
+  },
+  {
+    "id": 1080057856,
+    "area": 2,
+    "key": "ID_AC_AIR_OUT_MODE",
+    "getter": "GET_AC_AIR_OUT_MODE",
+    "group": "climate",
+    "manual_only": true
+  },
+  {
+    "id": 1082263808,
+    "area": 0,
+    "key": "ID_AC_INNER_AIRQLY_VALUE",
+    "getter": "GET_AC_INNER_AIRQLY_VALUE",
+    "group": "climate",
+    "manual_only": true
+  },
+  {
+    "id": 1083212288,
+    "area": 2,
+    "key": "ID_AC_IONIZER_STATUS",
+    "getter": "GET_AC_IONIZER_STATUS",
+    "group": "climate"
+  },
+  {
+    "id": 1083213056,
+    "area": 2,
+    "key": "ID_AC_AUTO_AIR_CLEAN_STATUS",
+    "getter": "GET_AC_AUTO_AIR_CLEAN_STATUS",
+    "group": "climate"
+  },
+  {
+    "id": 1083213824,
+    "area": 2,
+    "key": "ID_AC_ECO_MODE",
+    "getter": "GET_AC_ECO_MODE",
+    "group": "climate"
+  },
+  {
+    "id": 1083217664,
+    "area": 0,
+    "key": "ID_AC_AUTO_DRY",
+    "getter": "GET_AC_AUTO_DRY",
+    "group": "climate"
+  },
+  {
+    "id": 1083244544,
+    "area": 2,
+    "key": "ID_AC_AUTO_DEFROST_SWITCH",
+    "getter": "GET_AC_AUTO_DEFROST_SWITCH",
+    "group": "climate"
+  },
+  {
+    "id": 1083269888,
+    "area": 0,
+    "key": "ID_AC_AIR_OUT_OPEN_ONE_SWITCH",
+    "getter": "GET_AC_AIR_OUT_OPEN_ONE_SWITCH",
+    "group": "climate",
+    "manual_only": true
+  },
+  {
+    "id": 1083270144,
+    "area": 0,
+    "key": "ID_AC_AIR_OUT_LAT_ONE_VALUE",
+    "getter": "GET_AC_AIR_OUT_LAT_ONE_VALUE",
+    "group": "climate",
+    "manual_only": true
+  },
+  {
+    "id": 1083270400,
+    "area": 0,
+    "key": "ID_AC_AIR_OUT_LGT_ONE_VALUE",
+    "getter": "GET_AC_AIR_OUT_LGT_ONE_VALUE",
+    "group": "climate",
+    "manual_only": true
+  },
+  {
+    "id": 1083270656,
+    "area": 0,
+    "key": "ID_AC_AIR_OUT_OPEN_TWO_SWITCH",
+    "getter": "GET_AC_AIR_OUT_OPEN_TWO_SWITCH",
+    "group": "climate",
+    "manual_only": true
+  },
+  {
+    "id": 1083270912,
+    "area": 0,
+    "key": "ID_AC_AIR_OUT_LAT_TWO_VALUE",
+    "getter": "GET_AC_AIR_OUT_LAT_TWO_VALUE",
+    "group": "climate",
+    "manual_only": true
+  },
+  {
+    "id": 1083271168,
+    "area": 0,
+    "key": "ID_AC_AIR_OUT_LGT_TWO_VALUE",
+    "getter": "GET_AC_AIR_OUT_LGT_TWO_VALUE",
+    "group": "climate",
+    "manual_only": true
+  },
+  {
+    "id": 1083271424,
+    "area": 0,
+    "key": "ID_AC_AIR_OUT_OPEN_THREE_SWITCH",
+    "getter": "GET_AC_AIR_OUT_OPEN_THREE_SWITCH",
+    "group": "climate",
+    "manual_only": true
+  },
+  {
+    "id": 1083273472,
+    "area": 0,
+    "key": "ID_AC_AIR_OUT_LGT_THREE_VALUE",
+    "getter": "GET_AC_AIR_OUT_LGT_THREE_VALUE",
+    "group": "climate",
+    "manual_only": true
+  },
+  {
+    "id": 1083273728,
+    "area": 0,
+    "key": "ID_AC_AIR_OUT_OPEN_FOUR_SWITCH",
+    "getter": "GET_AC_AIR_OUT_OPEN_FOUR_SWITCH",
+    "group": "climate",
+    "manual_only": true
+  },
+  {
+    "id": 1083273984,
+    "area": 0,
+    "key": "ID_AC_AIR_OUT_LAT_FOUR_VALUE",
+    "getter": "GET_AC_AIR_OUT_LAT_FOUR_VALUE",
+    "group": "climate",
+    "manual_only": true
+  },
+  {
+    "id": 1083274240,
+    "area": 0,
+    "key": "ID_AC_AIR_OUT_LGT_FOUR_VALUE",
+    "getter": "GET_AC_AIR_OUT_LGT_FOUR_VALUE",
+    "group": "climate",
+    "manual_only": true
+  },
+  {
+    "id": 1100293650,
+    "area": 2,
+    "key": "ID_AC_REAR_BLOW_MODE",
+    "getter": "GET_ID_AC_AUTO_MODE",
+    "group": "climate",
+    "manual_only": true
+  },
+  {
+    "id": 1100293655,
+    "area": 0,
+    "key": "ID_AC_FRONT_MODE",
+    "getter": "GET_AC_FRONT_MODE",
+    "group": "climate",
+    "manual_only": true
+  },
+  {
+    "id": 1100294400,
+    "area": 0,
+    "key": "ID_AC_INNER_PM_VALUE",
+    "getter": "GET_AC_INNER_PM_VALUE",
+    "group": "climate",
+    "manual_only": true
+  },
+  {
+    "id": 1100294401,
+    "area": 0,
+    "key": "ID_AC_INNER_CO2_VALUE",
+    "getter": "GET_AC_INNER_CO2_VALUE",
+    "group": "climate",
+    "manual_only": true
+  },
+  {
+    "id": 1100481024,
+    "area": 0,
+    "key": "ID_AC_FRAGRANCE_TYPE_VALUE",
+    "getter": "GET_AC_FRAGRANCE_TYPE_VALUE",
+    "group": "climate",
+    "manual_only": true
+  },
+  {
+    "id": 1100481025,
+    "area": 0,
+    "key": "ID_AC_FRAGRANCE_CHANNEL_STATUS",
+    "getter": "GET_AC_FRAGRANCE_CHANNEL_STATUS",
+    "group": "climate",
+    "manual_only": true
+  },
+  {
+    "id": 1100481280,
+    "area": 0,
+    "key": "ID_AC_FRAGRANCE_LEVEL_VALUE",
+    "getter": "GET_AC_FRAGRANCE_LEVEL_VALUE",
+    "group": "climate",
+    "manual_only": true
+  },
+  {
+    "id": 1100481283,
+    "area": 0,
+    "key": "ID_AC_FRAGRANCE_REMAIN_STATUS",
+    "getter": "GET_AC_FRAGRANCE_REMAIN_STATUS",
+    "group": "climate",
+    "manual_only": true
+  },
+  {
+    "id": 1100481536,
+    "area": 0,
+    "key": "ID_AC_FRAGRANCE_RESIDUE_VALUE",
+    "getter": "GET_AC_FRAGRANCE_RESIDUE_VALUE",
+    "group": "climate",
+    "manual_only": true
+  },
+  {
+    "id": 1100482048,
+    "area": 0,
+    "key": "ID_AC_FRAGRANCE_ERROR_STATUS",
+    "getter": "GET_AC_FRAGRANCE_ERROR_STATUS",
+    "group": "climate",
+    "manual_only": true
+  },
+  {
+    "id": 561013581,
+    "area": 0,
+    "key": "VENDOR_EPB_STATE_RSP",
+    "getter": "GET_CONTROL_EPB_BACKUP",
+    "group": "drive",
+    "manual_only": true
+  },
+  {
+    "id": 1074824448,
+    "area": 0,
+    "key": "ID_CAR_SPEED_LIMIT_VALUE",
+    "getter": "GET_CAR_SPEED_LIMIT_VALUE",
+    "group": "drive",
+    "manual_only": true
+  },
+  {
+    "id": 1074860544,
+    "area": 0,
+    "key": "ID_OTHER_TANK_TURN_SWITCH",
+    "getter": "GET_CST_COMFORT_PARKING_SWITCH_MODE",
+    "group": "drive"
+  },
+  {
+    "id": 1074926592,
+    "area": 0,
+    "key": "ID_DRIVE_ROAD_CRP_MODE",
+    "getter": "GET_SET_OFF_ROAD_CRP_MODE",
+    "group": "drive",
+    "manual_only": true
+  },
+  {
+    "id": 1074951424,
+    "area": 0,
+    "key": "ID_DRIVE_READY_STATUS",
+    "getter": "GET_ID_DRIVE_READY_STATUS",
+    "group": "drive"
+  },
+  {
+    "id": 1074963712,
+    "area": 0,
+    "key": "ID_OTHER_VMC_MAGIC_MODE",
+    "getter": "GET_OTHER_VMC_MAGIC_MODE",
+    "group": "drive",
+    "manual_only": true
+  },
+  {
+    "id": 1074987776,
+    "area": 0,
+    "key": "ID_DRIVE_ENGINE_MODE_FEEDBACK_STATUS",
+    "getter": "GET_ID_DRIVE_ENGINE_MODE_FEEDBACK_STATUS",
+    "group": "drive"
+  },
+  {
+    "id": 1074993152,
+    "area": 0,
+    "key": "ID_OTHER_SMART_DRIFT_STATUS",
+    "getter": "GET_OTHER_SMART_DRIFT_MODE",
+    "group": "drive",
+    "manual_only": true
+  },
+  {
+    "id": 1075013376,
+    "area": 0,
+    "key": "ID_DRIVE_SHOW_ROOM_MODEL",
+    "getter": "GET_ZCMS_ON",
+    "group": "drive",
+    "manual_only": true
+  },
+  {
+    "id": 1075057920,
+    "area": 0,
+    "key": "ID_OTHER_HYB_MODE",
+    "getter": "GET_SUPER_MIXTURE",
+    "group": "drive",
+    "manual_only": true
+  },
+  {
+    "id": 1079149824,
+    "area": 0,
+    "key": "ID_DRIVE_SUSPENSION_MODE",
+    "getter": "GET_DRIVE_SUSPENSION_MODE",
+    "group": "drive",
+    "manual_only": true
+  },
+  {
+    "id": 1082131456,
+    "area": 0,
+    "key": "ID_DRIVE_POWER_STATUS",
+    "getter": "GET_ID_DRIVE_POWER_STATUS",
+    "group": "drive",
+    "manual_only": true
+  },
+  {
+    "id": 1082135296,
+    "area": 0,
+    "key": "ID_DRIVE_GEAR_VALUE",
+    "getter": "GET_CONTROL_DRIVE_GEAR_LEVEL",
+    "group": "drive"
+  },
+  {
+    "id": 1082135808,
+    "area": 0,
+    "key": "ID_CAR_CCS_GRAR_VALUE",
+    "getter": "GET_CENTER_CONTROL_GEAR",
+    "group": "drive",
+    "manual_only": true
+  },
+  {
+    "id": 1083180032,
+    "area": 0,
+    "key": "ID_DRIVE_ACC_MODE",
+    "getter": "GET_ACC_MODE",
+    "group": "drive"
+  },
+  {
+    "id": 1083180800,
+    "area": 0,
+    "key": "ID_DRIVE_STEER_MODE",
+    "getter": "GET_CONTROL_DRIVE_EPS_CONTROL",
+    "group": "drive",
+    "manual_only": true
+  },
+  {
+    "id": 1083183104,
+    "area": 0,
+    "key": "ID_DRIVE_BRAKING_MODE",
+    "getter": "GET_CONTROL_BRAKING_MODE",
+    "group": "drive"
+  },
+  {
+    "id": 1083183872,
+    "area": 0,
+    "key": "ID_OTHER_SUSPENSION_HEIGHT",
+    "getter": "GET_SUSPENSION_HEIGHT",
+    "group": "drive",
+    "manual_only": true
+  },
+  {
+    "id": 1083184640,
+    "area": 0,
+    "key": "ID_OTHER_SUSPENSION_STIFFNESS",
+    "getter": "GET_SUSPENSION_STIFFNESS",
+    "group": "drive",
+    "manual_only": true
+  },
+  {
+    "id": 1083199744,
+    "area": 0,
+    "key": "ID_ESC_SWITCH",
+    "getter": "GET_TCS_TRACTION_SWITCH",
+    "group": "drive"
+  },
+  {
+    "id": 1083201024,
+    "area": 0,
+    "key": "ID_DRIVE_HDC_SWITCH",
+    "getter": "GET_HDC_SWITCH",
+    "group": "drive",
+    "manual_only": true
+  },
+  {
+    "id": 1083201536,
+    "area": 0,
+    "key": "ID_DRIVE_HDC_FUNC_STATE",
+    "getter": "GET_DRIVE_HDC_FUNC_STATE",
+    "group": "drive"
+  },
+  {
+    "id": 1083207680,
+    "area": 0,
+    "key": "ID_DRIVE_TCS_FAIR_REASON",
+    "getter": "GET_DRIVE_TCS_FAIR_REASON",
+    "group": "drive"
+  },
+  {
+    "id": 1083246080,
+    "area": 0,
+    "key": "ID_DRIVE_CST_MODE_SWITCH",
+    "getter": "GET_CST_COMFORT_PARKING_SWITCH",
+    "group": "drive"
+  },
+  {
+    "id": 1083252736,
+    "area": 0,
+    "key": "ID_DRAG_MODE_ACTIVATE_STATUS",
+    "getter": "GET_TRLR_MOD_ACTV_STS",
+    "group": "drive"
+  },
+  {
+    "id": 1083278848,
+    "area": 0,
+    "key": "ID_OTHER_AIR_SUSPENSION_MODE",
+    "getter": "GET_SUSPENSION_SENCE_MODE",
+    "group": "drive",
+    "manual_only": true
+  },
+  {
+    "id": 1083791360,
+    "area": 0,
+    "key": "ID_DRIVE_GEAR_COPY_STATUS",
+    "getter": "GET_CONTROL_DRIVE_GEAR_LEVEL_CPY",
+    "group": "drive",
+    "manual_only": true
+  },
+  {
+    "id": 1093677312,
+    "area": 0,
+    "key": "ID_CAR_SPEED_LIMIT_STATUS",
+    "getter": "GET_CAR_SPEED_LIMIT_STATUS",
+    "group": "drive",
+    "manual_only": true
+  },
+  {
+    "id": 1093750784,
+    "area": 0,
+    "key": "ID_OTHER_SUSPENSION_HIGH_MODE",
+    "getter": "GET_OTHER_SUSPENSION_HIGH_MODE",
+    "group": "drive",
+    "manual_only": true
+  },
+  {
+    "id": 1093785344,
+    "area": 0,
+    "key": "ID_OTHER_VMC_BASE_STATE",
+    "getter": "GET_OTHER_VMC_BASE_STATE",
+    "group": "drive",
+    "manual_only": true
+  },
+  {
+    "id": 1093789696,
+    "area": 0,
+    "key": "ID_DRIVE_ENGINE_RUN_STATUS",
+    "getter": "GET_ID_DRIVE_ENGINE_RUN_STATUS",
+    "group": "drive"
+  },
+  {
+    "id": 1095895296,
+    "area": 0,
+    "key": "ID_DRIVE_APA_STATE",
+    "getter": "GET_ID_DRIVE_APA_STATE",
+    "group": "drive",
+    "manual_only": true
+  },
+  {
+    "id": 1098914048,
+    "area": 0,
+    "key": "ID_DRIVE_AUTO_HOLD_STATE",
+    "getter": "GET_ATUO_HOLD_SWITCH",
+    "group": "drive"
+  },
+  {
+    "id": 1098941696,
+    "area": 0,
+    "key": "ID_DRIVE_BRAKE_STATE",
+    "getter": "GET_DRIVE_BRAKE_STATE",
+    "group": "drive",
+    "manual_only": true
+  },
+  {
+    "id": 1100056576,
+    "area": 0,
+    "key": "ID_DRIVE_BRAKE_PEDAL_MODE",
+    "getter": "GET_DRIVE_BRAKE_PEDAL_MODE",
+    "group": "drive",
+    "manual_only": true
+  },
+  {
+    "id": 1100502784,
+    "area": 0,
+    "key": "ID_OTHER_UNLOAD_QUIT_TIP_STATUS",
+    "getter": "GET_OTHER_UNLOAD_QUIT_TIP_STATUS",
+    "group": "drive",
+    "manual_only": true
+  },
+  {
+    "id": 1100502785,
+    "area": 0,
+    "key": "ID_OTHER_SUSPENSION_WARM_STATUS",
+    "getter": "GET_OTHER_SUSPENSION_WARM_STATUS",
+    "group": "drive",
+    "manual_only": true
+  },
+  {
+    "id": 1100502786,
+    "area": 0,
+    "key": "ID_OTHER_VMC_ACTIVITY_STATUS",
+    "getter": "GET_OTHER_VMC_ACTIVITY_STATUS",
+    "group": "drive",
+    "manual_only": true
+  },
+  {
+    "id": 1100502787,
+    "area": 0,
+    "key": "ID_OTHER_VMC_FAULT_STATUS",
+    "getter": "GET_OTHER_VMC_FAULT_STATUS",
+    "group": "drive",
+    "manual_only": true
+  },
+  {
+    "id": 1100550144,
+    "area": 0,
+    "key": "ID_OTHER_WORK_GROUP_ERROR",
+    "getter": "GET_DDS_CONNECT_STS",
+    "group": "drive",
+    "manual_only": true
+  },
+  {
+    "id": 1619002880,
+    "area": 0,
+    "key": "ID_DRIVE_SPEED_VALUE",
+    "getter": "GET_DRIVE_SPEED_VALUE",
+    "group": "drive"
+  },
+  {
+    "id": 1888982016,
+    "area": 0,
+    "key": "ID_DRIVE_CONVOY_FUN_EVENT",
+    "getter": "GET_ID_DRIVE_CONVOY_FUN_EVENT",
+    "group": "drive",
+    "manual_only": true
+  },
+  {
+    "id": 1074987264,
+    "area": 0,
+    "key": "ID_LIGHT_SNSR_LO_BEAM_STATUS",
+    "getter": "GET_LIGHT_SNSR_LO_BEAM_STATUS",
+    "group": "lights",
+    "manual_only": true
+  },
+  {
+    "id": 1078984960,
+    "area": 0,
+    "key": "ID_OTHER_FMHCFG_STATUS",
+    "getter": "GET_FMHCFG",
+    "group": "lights"
+  },
+  {
+    "id": 1078985216,
+    "area": 0,
+    "key": "ID_OTHER_FMHCFG_TIME_VALUE",
+    "getter": "GET_FMHCFG_TIME",
+    "group": "lights"
+  },
+  {
+    "id": 1079051008,
+    "area": 0,
+    "key": "ID_LIGHT_FRONT_LIGHT_SWITCH",
+    "getter": "GET_CONTROL_FRONT_LIGHT",
+    "group": "lights"
+  },
+  {
+    "id": 1079051776,
+    "area": 0,
+    "key": "ID_LIGHT_REAR_FOG_SWITCH",
+    "getter": "GET_CONTROL_REAR_LIGHT",
+    "group": "lights",
+    "manual_only": true
+  },
+  {
+    "id": 1079055360,
+    "area": 0,
+    "key": "ID_LIGHT_TOP_TO_DOOR_SWITCH",
+    "getter": "GET_CONTROL_TOP_LIGHT_TO_DOOR",
+    "group": "lights",
+    "manual_only": true
+  },
+  {
+    "id": 1079079425,
+    "area": 0,
+    "key": "ID_LIGHT_DAY_RUNNING_LEFT_STATUS",
+    "getter": "GET_LIGHT_DAY_RUNNING_LEFT_STATUS",
+    "group": "lights"
+  },
+  {
+    "id": 1079079426,
+    "area": 0,
+    "key": "ID_LIGHT_DAY_RUNNING_RIGHT_STATUS",
+    "getter": "GET_LIGHT_DAY_RUNNING_RIGHT_STATUS",
+    "group": "lights"
+  },
+  {
+    "id": 1079145472,
+    "area": 0,
+    "key": "ID_LIGHT_DAY_RUNNING_SWITCH",
+    "getter": "GET_CONTROL_DAY_RUNING_LIGHT",
+    "group": "lights",
+    "manual_only": true
+  },
+  {
+    "id": 1093666048,
+    "area": 0,
+    "key": "ID_LIGHT_DOME_DISABLE_STATUS",
+    "getter": "GET_LIGHT_DOME_DISABLE_STATUS",
+    "group": "lights",
+    "manual_only": true
+  },
+  {
+    "id": 1093752320,
+    "area": 0,
+    "key": "ID_LIGHT_DLP_FAIL_STATUS",
+    "getter": "GET_LIGHT_DLP_FAIL_STATUS",
+    "group": "lights",
+    "manual_only": true
+  },
+  {
+    "id": 1093769472,
+    "area": 0,
+    "key": "ID_LIGHT_DLP_WORK_STATUS",
+    "getter": "GET_LIGHT_DLP_WORK_STATUS",
+    "group": "lights",
+    "manual_only": true
+  },
+  {
+    "id": 1093789952,
+    "area": 0,
+    "key": "ID_LIGHT_SRV_RESP_STATUS",
+    "getter": "GET_CONTROL_HEAD_LIGHT_HIGHT",
+    "group": "lights",
+    "manual_only": true
+  },
+  {
+    "id": 1095910400,
+    "area": 0,
+    "key": "ID_LIGHT_TURN_STATUS",
+    "getter": "GET_LIGHT_TURN_STATUS",
+    "group": "lights",
+    "manual_only": true
+  },
+  {
+    "id": 1100486144,
+    "area": 0,
+    "key": "ID_LIGHT_FRONT_FOG_STATUS",
+    "getter": "GET_LIGHT_FRONT_FOG_STATUS",
+    "group": "lights",
+    "manual_only": true
+  },
+  {
+    "id": 1100486145,
+    "area": 0,
+    "key": "ID_LIGHT_REAR_FOG_STATUS",
+    "getter": "GET_LIGHT_REAR_FOG_STATUS",
+    "group": "lights",
+    "manual_only": true
+  },
+  {
+    "id": 1100486656,
+    "area": 0,
+    "key": "ID_LIGHT_POSNLI_STATUS",
+    "getter": "GET_LIGHT_POSNLI_STATUS",
+    "group": "lights"
+  },
+  {
+    "id": 1100488704,
+    "area": 0,
+    "key": "ID_LIGHT_LOBEAM_STATUS",
+    "getter": "GET_LIGHT_LOBEAM_STATUS",
+    "group": "lights"
+  },
+  {
+    "id": 1100489216,
+    "area": 0,
+    "key": "ID_LIGHT_HIBEAM_STATUS",
+    "getter": "GET_LIGHT_HIBEAM_STATUS",
+    "group": "lights"
+  },
+  {
+    "id": 1100489728,
+    "area": 0,
+    "key": "ID_LIGHT_REVERSE_STATUS",
+    "getter": "GET_LIGHT_REVERSE_STATUS",
+    "group": "lights"
+  },
+  {
+    "id": 1100490752,
+    "area": 0,
+    "key": "ID_LIGHT_BREAK_STATUS",
+    "getter": "GET_LIGHT_BREAK_STATUS",
+    "group": "lights"
+  },
+  {
+    "id": 289410016,
+    "area": 0,
+    "key": "STEERING_WHEEL_DEPTH_POS",
+    "getter": "GET_STEERING_WHEEL_DEPTH_POS",
+    "group": "seats",
+    "manual_only": true
+  },
+  {
+    "id": 289410018,
+    "area": 0,
+    "key": "STEERING_WHEEL_HEIGHT_POS",
+    "getter": "GET_STEERING_WHEEL_HEIGHT_POS",
+    "group": "seats",
+    "manual_only": true
+  },
+  {
+    "id": 356518789,
+    "area": 1,
+    "key": "SEAT_FORE_AFT_POS",
+    "getter": "GET_ID_SEAT_ROW_1_LEFT_FORE_AFT_POS",
+    "group": "seats",
+    "manual_only": true
+  },
+  {
+    "id": 356518791,
+    "area": 1,
+    "key": "SEAT_BACKREST_ANGLE_1_POS",
+    "getter": "GET_ID_SEAT_ROW_1_LEFT_BACKREST_ANGLE_POS",
+    "group": "seats",
+    "manual_only": true
+  },
+  {
+    "id": 356518795,
+    "area": 1,
+    "key": "SEAT_HEIGHT_POS",
+    "getter": "GET_ID_SEAT_ROW_1_LEFT_HEIGHT_POS",
+    "group": "seats",
+    "manual_only": true
+  },
+  {
+    "id": 356518799,
+    "area": 1,
+    "key": "SEAT_TILT_POS",
+    "getter": "GET_ID_SEAT_ROW_1_LEFT_TILT_POS",
+    "group": "seats",
+    "manual_only": true
+  },
+  {
+    "id": 1074856448,
+    "area": 1,
+    "key": "ID_SEAT_ADJUST_LOCK_STATUS",
+    "getter": "GET_ID_SEAT_ROW_1_LEFT_LOCK_STATUS",
+    "group": "seats",
+    "manual_only": true
+  },
+  {
+    "id": 1074856448,
+    "area": 4,
+    "key": "ID_SEAT_ADJUST_LOCK_STATUS",
+    "getter": "GET_ID_SEAT_ROW_1_RIGHT_LOCK_STATUS",
+    "group": "seats",
+    "manual_only": true
+  },
+  {
+    "id": 1074881536,
+    "area": 0,
+    "key": "ID_OTHER_C2_STATE",
+    "getter": "GET_ID_OTHER_C2_STATE",
+    "group": "seats",
+    "manual_only": true
+  },
+  {
+    "id": 1074945792,
+    "area": 1,
+    "key": "ID_SEAT_LEARN_STATUS",
+    "getter": "GET_MULTI_SET_CHAIR_POSITION_LEARN_DR",
+    "group": "seats",
+    "manual_only": true
+  },
+  {
+    "id": 1074945792,
+    "area": 4,
+    "key": "ID_SEAT_LEARN_STATUS",
+    "getter": "GET_MULTI_SET_CHAIR_POSITION_LEARN_PSG",
+    "group": "seats",
+    "manual_only": true
+  },
+  {
+    "id": 1074945792,
+    "area": 16,
+    "key": "ID_SEAT_LEARN_STATUS",
+    "getter": "GET_MULTI_SET_CHAIR_POSITION_LEARN_REAR_LEFT",
+    "group": "seats",
+    "manual_only": true
+  },
+  {
+    "id": 1074945792,
+    "area": 64,
+    "key": "ID_SEAT_LEARN_STATUS",
+    "getter": "GET_MULTI_SET_CHAIR_POSITION_LEARN_REAR_RIGHT",
+    "group": "seats",
+    "manual_only": true
+  },
+  {
+    "id": 1075011584,
+    "area": 0,
+    "key": "ID_SEAT_SEAT_IN_OUT",
+    "getter": "GET_DRIVER_COMFORT_INOUT_SWITCH",
+    "group": "seats",
+    "manual_only": true
+  },
+  {
+    "id": 1075027200,
+    "area": 16,
+    "key": "ID_SEAT_SECOND_ROW_IN_OUT",
+    "getter": "GET_REAR_COMFORT_INOUT_SWITCH",
+    "group": "seats",
+    "manual_only": true
+  },
+  {
+    "id": 1078302208,
+    "area": 4,
+    "key": "ID_SEAT_COMFORTABLE_INOUT_SWITCH",
+    "getter": "GET_PSG_COMFORT_INOUT_SWITCH",
+    "group": "seats",
+    "manual_only": true
+  },
+  {
+    "id": 1093800448,
+    "area": 0,
+    "key": "ID_SEAT_COMFORT_IN_OUT_RUN_STATUS",
+    "getter": "GET_ID_SEAT_COMFORT_IN_OUT_RUN_STATUS",
+    "group": "seats",
+    "manual_only": true
+  },
+  {
+    "id": 1100493568,
+    "area": 1,
+    "key": "ID_SEAT_PERSON_DETECTION",
+    "getter": "GET_MULTI_SET_CHAIR_POSITION_LEARN_DR_PERSON",
+    "group": "seats"
+  },
+  {
+    "id": 1100493568,
+    "area": 4,
+    "key": "ID_SEAT_PERSON_DETECTION",
+    "getter": "GET_MULTI_SET_CHAIR_POSITION_LEARN_PSG_PERSON",
+    "group": "seats"
+  },
+  {
+    "id": 1100493568,
+    "area": 16,
+    "key": "ID_SEAT_PERSON_DETECTION",
+    "getter": "GET_MULTI_SET_CHAIR_POSITION_LEARN_REAR_LEFT_PERSON",
+    "group": "seats"
+  },
+  {
+    "id": 1100493568,
+    "area": 64,
+    "key": "ID_SEAT_PERSON_DETECTION",
+    "getter": "GET_MULTI_SET_CHAIR_POSITION_LEARN_REAR_RIGHT_PERSON",
+    "group": "seats"
+  },
+  {
+    "id": 1100493824,
+    "area": 1,
+    "key": "ID_SEAT_LEG_FR_VALUE",
+    "getter": "GET_ID_SEAT_ROW_1_LEFT_LEG_FR",
+    "group": "seats",
+    "manual_only": true
+  },
+  {
+    "id": 1100493825,
+    "area": 1,
+    "key": "ID_SEAT_LEG_VERTICAL_VALUE",
+    "getter": "GET_ID_SEAT_ROW_1_LEFT_LEG_VERTICAL",
+    "group": "seats",
+    "manual_only": true
+  },
+  {
+    "id": 322964417,
+    "area": 16,
+    "key": "WINDOW_MOVE",
+    "getter": "GET_WINDOW_MOVE_WINDOW_ROW_1_LEFT",
+    "group": "system",
+    "manual_only": true
+  },
+  {
+    "id": 1083318272,
+    "area": 0,
+    "key": "ID_SCREEN_ROTATE_ADJUST_VALUE",
+    "getter": "GET_ID_SCREEN_ROTATE_ADJUST_VALUE",
+    "group": "system",
+    "manual_only": true
+  },
+  {
+    "id": 1093686784,
+    "area": 0,
+    "key": "ID_BLICK_EXCT_STATUS",
+    "getter": "GET_BLICK_EXCT_STATUS",
+    "group": "system",
+    "manual_only": true
+  },
+  {
+    "key": "ID_SEAT_HEAT_LEVEL_VALUE",
+    "id": 1078281728,
+    "area": 1,
+    "group": "seats",
+    "getter": "GET_MAIN_CHAIR_HOT_PERCENT"
+  },
+  {
+    "key": "ID_SEAT_HEAT_LEVEL_VALUE",
+    "id": 1078281728,
+    "area": 4,
+    "group": "seats",
+    "getter": "GET_CO_CHAIR_HOT_PERCENT"
+  },
+  {
+    "key": "ID_SEAT_WIND_LEVEL_VALUE",
+    "id": 1100493312,
+    "area": 1,
+    "group": "seats",
+    "getter": "GET_MAIN_CHAIR_WIND_PERCENT"
+  },
+  {
+    "key": "ID_SEAT_WIND_LEVEL_VALUE",
+    "id": 1100493312,
+    "area": 4,
+    "group": "seats",
+    "getter": "GET_CO_CHAIR_WIND_PERCENT"
+  },
+  {
+    "key": "ID_SEAT_HEAT_LEVEL_VALUE",
+    "id": 1078281728,
+    "area": 16,
+    "group": "seats",
+    "getter": "GET_LEFT_REAR_CHAIR_HOT_PERCENT"
+  },
+  {
+    "key": "ID_SEAT_HEAT_LEVEL_VALUE",
+    "id": 1078281728,
+    "area": 64,
+    "group": "seats",
+    "getter": "GET_RIGHT_REAR_CHAIR_HOT_PERCENT"
+  },
+  {
+    "key": "ID_SEAT_WIND_LEVEL_VALUE",
+    "id": 1100493312,
+    "area": 16,
+    "group": "seats",
+    "getter": "GET_LEFT_REAR_CHAIR_WIND_PERCENT"
+  },
+  {
+    "key": "ID_SEAT_WIND_LEVEL_VALUE",
+    "id": 1100493312,
+    "area": 64,
+    "group": "seats",
+    "getter": "GET_RIGHT_REAR_CHAIR_WIND_PERCENT"
+  },
+  {
+    "key": "ID_SEAT_MASSAGE_SWITCH",
+    "id": 1074888960,
+    "area": 1,
+    "group": "seats",
+    "getter": "GET_MAIN_CHAIR_MASSAGE_SWITCH"
+  },
+  {
+    "key": "ID_SEAT_MASSAGE_SWITCH",
+    "id": 1074888960,
+    "area": 4,
+    "group": "seats",
+    "getter": "GET_CO_CHAIR_MASSAGE_SWITCH"
+  },
+  {
+    "key": "ID_SEAT_MASSAGE_SWITCH",
+    "id": 1074888960,
+    "area": 16,
+    "group": "seats",
+    "getter": "GET_LEFT_REAR_CHAIR_MASSAGE_SWITCH"
+  },
+  {
+    "key": "ID_SEAT_MASSAGE_SWITCH",
+    "id": 1074888960,
+    "area": 64,
+    "group": "seats",
+    "getter": "GET_RIGHT_REAR_CHAIR_MASSAGE_SWITCH"
+  }
+]

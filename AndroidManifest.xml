@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.qiyuan.community.telemetry" android:versionCode="65" android:versionName="0.19.29">
+ <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="34" />
+ <uses-feature android:name="android.hardware.type.automotive" android:required="false" />
+ <uses-permission android:name="android.car.permission.CAR_INFO" />
+ <uses-permission android:name="android.car.permission.CAR_ENERGY" />
+ <uses-permission android:name="android.car.permission.CAR_MILEAGE" />
+ <uses-permission android:name="android.car.permission.CAR_SPEED" />
+ <uses-permission android:name="android.car.permission.CAR_POWERTRAIN" />
+ <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+ <uses-permission android:name="android.permission.INTERNET" />
+ <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+ <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+ <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+ <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+ <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+ <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+ <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+ <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+ <queries><package android:name="com.incall.apps.coreservice" /></queries>
+ <application android:allowBackup="false" android:label="A06 Телеметрия" android:icon="@mipmap/ic_launcher" android:theme="@android:style/Theme.Material.NoActionBar" android:usesCleartextTraffic="false">
+  <uses-library android:name="android.car" android:required="false" />
+  <activity android:name=".MainActivity" android:launchMode="singleTop" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">
+   <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+  </activity>
+  <receiver android:name=".BootReceiver" android:enabled="true" android:exported="false">
+   <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter>
+  </receiver>
+  <service android:name=".PowerWatchService" android:exported="false" android:process=":power" />
+  <service android:name=".CaptureService" android:exported="false" android:process=":capture" />
+  <service android:name=".TelemetryService" android:exported="false" android:foregroundServiceType="specialUse|location">
+   <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Local read-only vehicle telemetry during ignition ON; passive ignition event observer between trips; boot and suspend-resume lifecycle; no polling or GPS while OFF, no wake locks; bounded signed HTTPS uploads while awake." />
+  </service>
+ </application>
+</manifest>

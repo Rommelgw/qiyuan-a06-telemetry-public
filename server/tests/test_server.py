@@ -1,0 +1,419 @@
+import copy,json,time,uuid,sqlite3,subprocess,sys
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime,timezone
+import jwt,pytest
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives import serialization
+from fastapi.testclient import TestClient
+from qiyuan.apps import ingest_app,view_app,AUD,verify,load_keys
+from qiyuan.core import initialize,connect,save,metrics,Invalid
+
+def uid():return str(uuid.uuid4())
+def stamp():return datetime.now(timezone.utc).isoformat()
+def packet():
+    now=int(time.time())
+    return dict(schema_version=1,iss='test-car',aud=AUD,jti=uid(),iat=now,exp=now+120,boot_session_id=uid(),session_id=uid(),event_seq=1,event_kind='resume',interval_seconds=300,ignition=4,observed_at=stamp(),sample={'sample_id':uid(),'captured_at':stamp(),'signals':[{'key':'soc.soc','source':'meter','topic':'0x8001','status':'ok','value':51}]})
+@pytest.fixture
+def setup(tmp_path):
+    key=ec.generate_private_key(ec.SECP256R1());kp=tmp_path/'keys.json';db=tmp_path/'data.db'
+    kp.write_text(json.dumps({'known':{'device_id':'test-car','public_key':key.public_key().public_bytes(serialization.Encoding.PEM,serialization.PublicFormat.SubjectPublicKeyInfo).decode()}}))
+    def signed(p):return jwt.encode(p,key,algorithm='ES256',headers={'kid':'known'})
+    with TestClient(ingest_app(db,kp)) as ingest,TestClient(view_app(db,['testserver'])) as view:
+        yield db,kp,key,signed,ingest,view
+
+def post(client,body):return client.post('/v1/ingest',content=body,headers={'Content-Type':'application/jose'})
+def test_roundtrip_and_read_boundary(setup):
+    db,kp,key,sign,ingest,view=setup;p=packet()
+    assert post(ingest,sign(p)).status_code==204
+    assert post(ingest,sign(p)).status_code==204
+    with connect(db,True) as c:
+        assert c.execute('SELECT count(*) FROM messages').fetchone()[0]==1
+        assert c.execute('PRAGMA journal_mode').fetchone()[0]=='delete'
+    for path in ['/','/api/latest?device=test-car','/api/history','/docs','/openapi.json','/data.db']:assert ingest.get(path).status_code==404
+    d=view.get('/api/latest?device=test-car').json();assert d['sample']['metrics']['soc_pct']==51
+    assert view.get('/api/samples/'+p['sample']['sample_id']+'?device=test-car').json()==p['sample']
+    assert view.get('/api/latest?device=test-car',headers={'Host':'evil.example'}).status_code==400
+    assert view.get('/api/latest?device=test-car',headers={'Origin':'https://evil.example'}).status_code==403
+    with connect(db,True) as c:
+        with pytest.raises(sqlite3.OperationalError):c.execute('DELETE FROM messages')
+@pytest.mark.parametrize('change',[{'aud':'wrong'},{'iss':'other'},{'exp':1},{'iat':int(time.time())+10000,'exp':int(time.time())+10120},{'exp':int(time.time())+10000},{'schema_version':2},{'event_kind':'vehicle_off','ignition':4},{'interval_seconds':1},{'event_seq':True},{'jti':'bad'}])
+def test_invalid_claims(setup,change):
+    db,kp,key,sign,ingest,view=setup;p=packet();p.update(change)
+    assert post(ingest,sign(p)).status_code==401
+    with connect(db,True) as c:assert c.execute('SELECT count(*) FROM messages').fetchone()[0]==0
+
+def test_bad_keys_and_body(setup):
+    db,kp,key,sign,ingest,view=setup;p=packet()
+    other=ec.generate_private_key(ec.SECP256R1())
+    for body in [jwt.encode(p,other,algorithm='ES256',headers={'kid':'known'}),jwt.encode(p,key,algorithm='ES256',headers={'kid':'unknown'}),jwt.encode(p,'',algorithm='none',headers={'kid':'known'}),'invalid']:
+        assert post(ingest,body).status_code==401
+    assert post(ingest,b'x'*(512*1024+1)).status_code==413
+    assert ingest.post('/v1/ingest',content=sign(p)).status_code==400
+    assert ingest.post('/v1/ingest?x=1',content=sign(p),headers={'Content-Type':'application/jose'}).status_code==400
+    assert ingest.get('/v1/ingest').status_code==405
+
+def test_dedup_off_and_conflict(setup):
+    db,kp,key,sign,ingest,view=setup;p=packet();assert post(ingest,sign(p)).status_code==204
+    off=copy.deepcopy(p);off.update(jti=uid(),event_seq=2,event_kind='vehicle_off',ignition=2,observed_at=stamp())
+    assert post(ingest,sign(off)).status_code==204
+    latest=view.get('/api/latest?device=test-car').json();assert latest['event']['kind']=='vehicle_off'
+    assert latest['sample']['sample_id']==p['sample']['sample_id']
+    with connect(db,True) as c:assert c.execute('SELECT count(*) FROM samples').fetchone()[0]==1
+    off['event_kind']='resume';off['ignition']=4
+    assert post(ingest,sign(off)).status_code==409
+    off.update(jti=uid(),event_seq=3);off['sample']['signals'][0]['value']=99
+    assert post(ingest,sign(off)).status_code==409
+    with connect(db,True) as c:assert c.execute('SELECT count(*) FROM messages').fetchone()[0]==2
+
+def test_order_and_concurrent_replay(setup):
+    db,kp,key,sign,ingest,view=setup;p=packet();p['event_seq']=5
+    with ThreadPoolExecutor(max_workers=4) as pool:assert sum(pool.map(lambda _:save(db,p),range(4)))==1
+    older=copy.deepcopy(p);older.update(jti=uid(),event_seq=2,event_kind='vehicle_off',ignition=2);save(db,older)
+    assert view.get('/api/latest?device=test-car').json()['event']['seq']==5
+    newer=packet();save(db,newer)
+    older.update(jti=uid(),event_seq=6);save(db,older)
+    assert view.get('/api/latest?device=test-car').json()['event']['boot']==newer['boot_session_id']
+
+def test_rate_and_history_limits(setup):
+    db,kp,key,sign,ingest,view=setup
+    for _ in range(10):assert post(ingest,sign(packet())).status_code==204
+    assert post(ingest,sign(packet())).status_code==429
+    now=time.time();r=view.get('/api/history',params={'device':'test-car','start':now-86400,'end':now+60,'points':10})
+    assert r.status_code==200 and len(r.json())<=11
+    assert view.get('/api/history',params={'device':'test-car','start':0,'end':now,'metric':'raw'}).status_code==400
+
+def test_backup_restore(setup,tmp_path):
+    db,kp,key,sign,ingest,view=setup;p=packet();save(db,p);backup=tmp_path/'backup.db'
+    subprocess.run([sys.executable,'-m','qiyuan.cli','backup',str(db),str(backup)],check=True)
+    with connect(backup,True) as c:
+        assert c.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
+        assert c.execute('SELECT count(*) FROM messages').fetchone()[0]==1
+
+def test_decode_guards():
+    def sig(k,v,source='property',**kw):return dict(key=k,value=v,source=source,status='ok',area=0,**kw)
+    sample={'signals':[sig('ID_DRIVE_TOTAL_MILE_VALUE',26000),sig('ID_DRIVE_REEV_TOTAL_MILE_VALUE',[8000,18000]),sig('soc.soc',255,'meter',topic='0x8001'),sig('fuel_left_percent',72,'meter',topic='other')]}
+    m=metrics(sample);assert m['odometer_km']==2600 and m['ev_lifetime_km']==1800 and m['ice_lifetime_km']==800
+    assert m['soc_pct'] is None and m['fuel_pct'] is None and m['charging_state'] is None
+    sample['signals'][1]['value']=[0,0];assert metrics(sample)['ev_lifetime_km'] is None
+
+def test_revocation(setup):
+    db,kp,key,sign,ingest,view=setup;keys=json.loads(kp.read_text());keys['known']['revoked']=True;kp.write_text(json.dumps(keys))
+    with pytest.raises(Invalid):verify(sign(packet()).encode(),load_keys(kp))
+
+def test_storage_failure_is_not_acknowledged(setup,monkeypatch):
+    db,kp,key,sign,ingest,view=setup
+    def fail(*args):raise sqlite3.OperationalError('disk full')
+    monkeypatch.setattr('qiyuan.apps.save',fail)
+    assert post(ingest,sign(packet())).status_code==503
+
+def test_null_sample_and_bad_shapes(setup):
+    db,kp,key,sign,ingest,view=setup;p=packet();p.update(sample=None,event_kind='vehicle_off',ignition=2)
+    assert post(ingest,sign(p)).status_code==204
+    assert view.get('/api/latest?device=test-car').json()['sample'] is None
+    for sample in [[],{'sample_id':uid(),'captured_at':stamp(),'signals':[[]]}, {'sample_id':uid(),'captured_at':'yesterday','signals':[]}]:
+        p=packet();p['sample']=sample;assert post(ingest,sign(p)).status_code==401
+
+def test_loopback_only_default_hosts(setup):
+    db,kp,key,sign,ingest,view=setup
+    with TestClient(view_app(db),base_url='http://127.0.0.1:8001') as local:
+        assert local.get('/api/devices').status_code==200
+        assert local.get('/api/devices',headers={'Host':'192.0.2.5'}).status_code==400
+        assert local.get('/api/devices',headers={'Host':'localhost:8001'}).status_code==200
+        assert local.get('/api/devices',headers={'Host':'ingest.example.org'}).status_code==400
+        assert local.get('/api/devices',headers={'Origin':'http://attacker.example'}).status_code==403
+
+
+def test_health_reads_storage_without_writing(setup):
+    db,kp,key,sign,ingest,view=setup
+    assert view.get('/health').json()=={'status':'ok','database':'readable'}
+    assert ingest.get('/health').status_code==404
+    with TestClient(ingest_app(db,kp),client=('127.0.0.1',12345)) as local:
+        assert local.get('/health').status_code==200
+        with connect(db,True) as c:
+            assert c.execute('SELECT count(*) FROM messages').fetchone()[0]==0
+        with connect(db) as c:c.execute('DROP TABLE boots')
+        assert local.get('/health').status_code==503
+        assert view.get('/health').status_code==503
+
+
+def test_health_missing_database_is_not_created(tmp_path):
+    db=tmp_path/'missing.db'
+    with TestClient(view_app(db,['testserver'])) as client:
+        assert client.get('/health').status_code==503
+    assert not db.exists()
+
+
+def test_sparse_history_keeps_every_sample_even_in_week_range(setup):
+    db,kp,key,sign,ingest,view=setup
+    first=time.time()-7200
+    for i in range(13):
+        p=packet();p['sample']['captured_at']=datetime.fromtimestamp(first+i*300,timezone.utc).isoformat();p['sample']['signals'][0]['value']=45-i
+        save(db,p)
+    params={'device':'test-car','start':first-7*86400,'end':first+7200,'points':600}
+    rows=view.get('/api/history',params=params).json()
+    assert len(rows)==13 and [r['value'] for r in rows]==list(range(45,32,-1))
+    d=view.get('/api/history',params={**params,'details':True}).json()
+    assert d['total']==13 and not d['aggregated'] and d['points']==rows
+    d=view.get('/api/history',params={**params,'points':10,'details':True}).json()
+    assert d['aggregated'] and len(d['points'])<=10 and d['points'][-1]['value']==33
+
+
+def test_vehicle_states_are_scoped_and_missing_is_not_off(setup):
+    from qiyuan.core import vehicle_states
+    def prop(key,value,area,status='ok',source='property'):
+        return {'key':key,'value':value,'area':area,'status':status,'source':source}
+    sample={'signals':[prop('ID_WINDOW_POSITION',1,16),prop('ID_WINDOW_POSITION',51,64),prop('ID_WINDOW_POSITION',0,256),prop('ID_WINDOW_POSITION',101,1024),prop('ID_WINDOW_POSITION',95,65536),prop('ID_DOOR_OPEN_STATUS',2,1),prop('ID_DOOR_OPEN_STATUS',1,4),prop('ID_AC_ON_SWITCH',1,1),prop('ID_AC_TMP_VALUE',17,1),prop('ID_AC_TMP_VALUE',17,4,'unavailable')]}
+    rows={r['key']:r for r in vehicle_states(sample)}
+    assert rows['window_16']['value']=='Закрыто' and rows['window_64']['value']=='Открыто на 50%'
+    assert rows['window_256']['state']=='unknown' and rows['window_1024']['state']=='open'
+    assert rows['window_65536']['value']=='Полностью открыто'
+    assert rows['door_1']['value']=='Закрыта' and rows['door_4']['value']=='Открыта'
+    assert rows['ac']['value']=='Включён' and rows['temperature_1']['value']=='26 °C'
+    assert rows['temperature_4']['state']=='unknown' and rows['seat_heat_driver']['value']=='Нет данных'
+    for value,area,source in [(2,1,'property'),(True,1,'property'),(1,4,'property'),(1,1,'meter')]:
+        assert next(r for r in vehicle_states({'signals':[prop('ID_AC_ON_SWITCH',value,area,source=source)]}) if r['key']=='ac')['state']=='unknown'
+    assert next(r for r in vehicle_states({'signals':[prop('ID_AC_ON_SWITCH',0,1)]}) if r['key']=='ac')['value']=='Выключен'
+    assert all(r['state']=='unknown' for r in vehicle_states(None))
+    db,kp,key,sign,ingest,view=setup;p=packet();p['sample']['signals']=sample['signals'];save(db,p)
+    data=view.get('/api/latest?device=test-car').json()
+    assert data['states']==vehicle_states(p['sample'])
+
+
+def test_reading_guide_stays_private(setup):
+    db,kp,key,sign,ingest,view=setup
+    assert view.get('/signal-guide.js').status_code==200
+    assert 'SignalGuide' in view.get('/signal-guide.js').text
+    assert ingest.get('/signal-guide.js').status_code==404
+    page=view.get('/').text
+    assert 'readingSearch' in page and 'readingFilter' in page
+    assert page.index('/signal-guide.js') < page.index('/app.js')
+
+def test_parked_event_is_on_only_and_does_not_accept_startup_diagnostics(setup):
+    db,kp,key,sign,ingest,view=setup
+    p=packet();p['event_kind']='parked'
+    assert post(ingest,sign(p)).status_code==204
+    assert view.get('/api/events',params={'device':'test-car'}).json()[0]['kind']=='parked'
+    p=packet();p['event_kind']='parked';p['ignition']=2
+    assert post(ingest,sign(p)).status_code==401
+    p=packet();p['event_kind']='parked';p['startup_diagnostics']={}
+    assert post(ingest,sign(p)).status_code==401
+
+def test_latest_position_survives_missing_and_older_fixes(setup):
+    db,_,_,_,_,view=setup
+    def latest(device='test-car'):
+        return view.get('/api/latest',params={'device':device}).json()
+    def record(t=None,**fields):
+        p=packet()
+        if t is not None:
+            p['sample']['location']={'fix':dict(latitude=0,longitude=0,accuracy_m=5,time=t,**fields)}
+        save(db,p)
+        return p['sample']['sample_id']
+
+    record()
+    assert latest()['location'] is None
+    now=int(time.time()*1000)
+    record(now-10000)
+    record(now-20000)
+    record(now,mock=True)
+    last=record()
+    state=latest()
+    assert state['sample']['sample_id']==last
+    assert state['sample']['metrics'].get('latitude') is None
+    assert state['location']['latitude']==state['location']['longitude']==0
+    assert state['location']['fix_time']==(now-10000)/1000
+    assert latest('other-car')['location'] is None
+
+    # An old receiver clock running ahead must not hide the next fix.
+    record(now+300000)
+    assert latest()['location']['received_at']<latest()['location']['fix_time']
+    next_time=int(time.time()*1000)+1
+    record(next_time)
+    assert latest()['location']['fix_time']==next_time/1000
+
+def test_private_chart_projection(setup):
+    db,_,_,_,ingest,view=setup
+    start=int(time.time())-9000
+    for i in range(14):
+        p=packet()
+        if i==13:p['iss']='other'
+        s=p['sample']
+        s['captured_at']=datetime.fromtimestamp(start+i*60,timezone.utc).isoformat()
+        s['location']={'fix':{'latitude':12.25,'longitude':-34.75,'accuracy_m':10,'time':start*1000}}
+        s['signals']+=[dict(key='ID_WINDOW_POSITION',area=64,source='property',status='ok',group='body',value=i+1),
+                       dict(key='ID_DOOR_KEY_SET_STATUS',area=0,source='property',status='ok',group='body',value=[1,None,2]),
+                       dict(key='unavailable',area=0,source='property',status='unavailable',value=1),
+                       dict(key='text',area=0,source='property',status='ok',value='skip text')]
+        save(db,p)
+    params=dict(device='test-car',start=start,end=start+900)
+    assert ingest.get('/api/series',params=params).status_code==404
+    resp=view.get('/api/series',params=params)
+    assert resp.status_code==200 and 'latitude' not in resp.text and 'skip text' not in resp.text
+    a=resp.json()
+    assert a['total']==13 and not a['sampled'] and len(a['rows'])==13
+    assert a['fields']==[['meter','soc.soc','0x8001','other'],['property','ID_WINDOW_POSITION',64,'body'],['property','ID_DOOR_KEY_SET_STATUS',0,'body']]
+    assert a['rows'][0][2]=={'0':51,'1':1,'2':[1,None,2]}
+    assert a['rows'][0][3]['soc_pct']==51
+    b=view.get('/api/series',params={**params,'points':10}).json()
+    assert b['total']==13 and b['sampled'] and len(b['rows'])==10
+    assert b['rows'][0]==a['rows'][0] and b['rows'][-1]==a['rows'][-1]
+    assert view.get('/api/series',params={**params,'device':'absent'}).json()['rows']==[]
+    assert len(view.get('/api/series',params={**params,'end':start+1}).json()['rows'])==1
+    assert view.get('/api/series',params={**params,'end':start+367*86400}).status_code==400
+    assert view.get('/api/series',params={**params,'points':1001}).status_code==422
+
+def test_trips_private_calendar_and_consumption(setup):
+    from datetime import timedelta
+    db,_,_,_,ingest,view=setup
+    p=packet()
+    day=datetime.now(timezone.utc).date()
+    start=datetime.combine(day,datetime.min.time(),tzinfo=timezone.utc)
+    for i in range(3):
+        p=packet();s=p['sample']
+        s['captured_at']=(start+timedelta(minutes=i*5-1)).isoformat()
+        s['signals'] += [dict(key=k,source='property',area=0,status='ok',value=v) for k,v in [
+            ('ID_DRIVE_TOTAL_MILE_VALUE',10000+i*11),('ID_DRIVE_REEV_TOTAL_MILE_VALUE',[4000+i,6000+i*10]),
+            ('ID_ENERGY_VEHICLE_FUEL_STATUS',[100+i,0,0]+[0]*9+[41]+[0]*15),
+            ('ID_ENERGY_VEHICLE_CNSE_STATUS',[2010-i,0,200+2*i]+[0]*9+[563]+[0]*11)]]
+        save(db,p)
+    params=dict(device='test-car',period='day',day=day.isoformat())
+    assert ingest.get('/api/trips',params=params).status_code==404
+    resp=view.get('/api/trips',params=params);d=resp.json()
+    assert 'latitude' not in resp.text and 'signals' not in resp.text
+    assert d['count']==2 and d['total']==dict(km=1.1,ev=1,ice=.1,unassigned=0)
+    assert len(d['trips'])==1 and d['trips'][0]['liters']==4.1 and d['trips'][0]['kwh']==6.3
+    assert d['trips'][0]['fuel_delta']==.1 and d['trips'][0]['energy_delta']==.1
+    assert d['trips'][0]['drive_kwh']==-.1 and d['trips'][0]['aux_kwh']==.2
+    assert view.get('/api/trips',params={**params,'device':'other'}).json()['count']==0
+    assert view.get('/api/trips',params={**params,'day':'2026-02-31'}).status_code==400
+    assert view.get('/api/trips',params={**params,'period':'all'}).status_code==422
+
+def test_trip_gaps_parking_and_charging():
+    from qiyuan.trips import summarize,consumption
+    def row(i,km,soc=40,fuel=50):
+        return dict(time=i*60,sample_id=str(i),odometer_km=km,ev_lifetime_km=km-100,
+                    ice_lifetime_km=100,soc_pct=soc,fuel_pct=fuel)
+    rows=[row(0,100),row(5,102),row(10,102),row(15,103),row(75,105,94),row(80,108,92)]
+    d=summarize(rows,{'5'},[])
+    assert len(d['trips'])==2 and d['total']['unassigned']==2 and d['total']['km']==8
+    day=summarize(rows[4:],set(),[],previous=rows[3])
+    assert day['count']==2 and day['total']['km']==3 and day['fills'][0]['before']==40
+    assert d['trips'][1]['end']==900 and d['fills'][0]['after']==94
+    assert len(summarize(rows[:4],set(),[600])['trips'])==2
+    assert not summarize([row(0,100),row(30,120,56)],set(),[])['fills']
+    assert summarize([row(0,100),row(3,99)],set(),[])['broken']
+    assert not summarize([row(0,100),row(5,100),row(9,100)],{'5'},[])['trips']
+    assert len(summarize([row(0,100),row(5,101),row(15,101),row(20,102)],{'5'},[])['trips'])==2
+    fills=summarize([row(0,100),row(5,100,42),row(10,100,45),row(15,100,47,60)],set(),[])['fills']
+    assert len(fills)==2 and {f['kind'] for f in fills}=={'charge','fuel'}
+    assert consumption({'signals':[dict(key=k,source='property',area=0,status='ok',value=[0]*12+[v])
+      for k,v in [('ID_ENERGY_VEHICLE_FUEL_STATUS',511),('ID_ENERGY_VEHICLE_CNSE_STATUS',1023)]]})=={}
+    assert summarize([row(0,101)],set(),[])['total']['km'] is None
+
+def test_trip_calendar():
+    from qiyuan.trips import calendar_bounds
+    from datetime import date
+    for period,first,end in [('week','2024-02-26','2024-03-04'),('month','2024-02-01','2024-03-01'),('year','2024-01-01','2025-01-01')]:
+        assert calendar_bounds(date(2024,2,29),period)==(date.fromisoformat(first),date.fromisoformat(end))
+
+def test_observations_incremental_private_and_per_device(setup):
+    db,_,_,_,ingest,view=setup
+    uri='/api/observations?device=test-car'
+    assert ingest.get(uri).status_code==404
+    assert view.get(uri).json()['count']==0
+    def insert(t,code,dev='test-car'):
+        p=packet();p['iss']=dev;s=p['sample']
+        s['captured_at']=datetime.fromtimestamp(t,timezone.utc).isoformat()
+        sig=dict(key='warn.warningidx',topic='0x8001',source='meter',value=code,status='ok')
+        s['signals']=[sig,sig,{**sig,'topic':'0x8007','value':321},{**sig,'status':'error','value':322},
+                      {**sig,'key':'tpmsfl.w','value':255},{**sig,'key':'led.epbfail','value':1},
+                      {**sig,'key':'super_eco','value':False},{**sig,'key':'temperature','value':123},
+                      dict(key='ID_DRIVE_ENGINE_RUN_STATUS',area=0,status='ok',source='property',value=[0,150,3]+[0]*11+[9,0,12000]+[0]*7),
+                      dict(key='ID_ENERGY_BCU_STATUS',area=0,status='ok',source='property',value=[0]*11+[2]+[0]*18)]
+        save(db,p)
+        return s['sample_id']
+    later=insert(2000,6001);insert(1000,23,'second')
+    assert view.get(uri).json()['count']==1
+    first=insert(1000,6001)
+    insert(3000,0)
+    data=view.get(uri).json()
+    assert data==view.get(uri).json() and data['count']==3
+    assert len(data['fields'])==4 and {r['value'] for r in data['codes']}=={6001,2,3,9}
+    warning=next(c for c in data['codes'] if c['key']=='warn.warningidx')
+    assert warning['count']==2 and warning['first']==[1000,first] and warning['last']==[2000,later]
+    assert 'latitude' not in str(data) and 'signals' not in str(data)
+    assert view.get('/api/observations?device=second').json()['count']==1
+    assert view.get('/api/observations?device=absent').json()['codes']==[]
+
+def test_observations_packet_guards():
+    from qiyuan.observations import readings,CHASSIS,ENGINE,CHANNEL
+    assert len(CHANNEL)==28
+    s=dict(source='property',area=0,status='ok',key=CHASSIS,value=[1]*45)
+    assert len(list(readings(dict(signals=[s]))))==7
+    # No baseline is assumed for slot 14, including zero.
+    from qiyuan.observations import Observations
+    state=Observations()
+    state.add(dict(id=1,hash='a',captured=1,sample_id='a',metrics='{}',raw=json.dumps(dict(signals=[{**s,'key':ENGINE,'value':[0]*24}]))))
+    assert [(c['index'],c['value']) for c in state.result()['codes']]==[(14,0)]
+    for bad in [dict(area=4),dict(source='meter'),dict(key=ENGINE),dict(value=[0]*44),dict(value=[-255]*45),dict(value=[True]*45),dict(value=[None]*45)]:
+        assert not list(readings(dict(signals=[{**s,**bad}])))
+
+def test_energy_manager_counters_and_resets():
+    from qiyuan.trips import trip_counters,trip_usage
+    def packet_for(key,values):
+        return dict(source='property',key=key,area=0,status='ok',value=values)
+    def counters(gas,power):
+        return trip_counters(dict(signals=[
+            packet_for('ID_ENERGY_REEV_OPER_STATUS',[999]+[0]*19),
+            packet_for('ID_ENERGY_VEHICLE_FUEL_STATUS',[gas,0,0,30]+[0]*24),
+            packet_for('ID_ENERGY_VEHICLE_CNSE_STATUS',[power,0,100,500]+[0]*20)]))
+    assert counters(800,2000)==dict(fuel=(800,0),energy=(2000,100))
+    for v in [-255,True,65535,16777215,4294967295,None]:
+        assert counters(v,v)=={}
+    assert trip_usage(counters(800,2000),dict(fuel=(809,1),energy=(1993,110)))==dict(
+        fuel_delta=1,energy_delta=.3,drive_kwh=-.7,aux_kwh=1)
+    assert trip_usage(counters(800,2000),counters(799,1994))==dict(energy_delta=-.6,drive_kwh=-.6,aux_kwh=0)
+    assert trip_usage(counters(800,2000),counters(0,0))=={}
+    assert trip_usage(counters(800,2000),dict(fuel=(900,-1),energy=(1993,90)))=={}
+    assert trip_usage({},counters(800,2000))=={}
+    assert trip_counters({'signals':[packet_for('ID_ENERGY_VEHICLE_FUEL_STATUS',[10]*24),
+        packet_for('ID_ENERGY_VEHICLE_CNSE_STATUS',[0]*24)]})=={}
+
+def test_park_after_last_motion():
+    from qiyuan.trips import summarize
+    rows=[dict(time=i*300,sample_id=str(i),odometer_km=d) for i,d in enumerate([100,102,102,102])]
+    t=summarize(rows,{'2'},[])['trips'][0]
+    assert t['parked'] and t['end']==300 and t['last_id']=='1'
+    assert not summarize(rows,{'3'},[])['trips'][0]['parked']
+
+def test_observations_samples_are_compared_in_capture_order(setup):
+    db,_,_,_,_,view=setup
+    url='/api/observations?device=test-car'
+    def insert(t,ice,mode):
+        p=packet(); s=p['sample']
+        s['captured_at']=datetime.fromtimestamp(t,timezone.utc).isoformat()
+        s['signals']=[dict(source='property',area=0,status='ok',key=k,value=v) for k,v in [
+            ('ID_DRIVE_TOTAL_MILE_VALUE',1000+ice),('ID_DRIVE_REEV_TOTAL_MILE_VALUE',[ice,1000]),
+            ('ID_DRIVE_ENGINE_RUN_STATUS',[0,140,mode]+[0]*11+[9,0,12000]+[0]*7),
+            ('ID_OTHER_TANK_TURN_SWITCH',[1,2,2,2,2,0,1,1,0,0,0,1]+[0]*33),
+            ('ID_DRIVE_SPEED_VALUE',1.5),('ID_LIGHT_BREAK_STATUS',[1,1,1])]]
+        save(db,p)
+    insert(1000,0,0);insert(1600,10,2)
+    assert view.get(url).json()['comparisons']['ice2']==[1,1]
+    insert(1300,10,0);insert(4000,11,2)
+    c=view.get(url).json()['comparisons']
+    assert c['ice2']==[0,1] and c['ice0']==[1,1]
+    assert c['same']==c['slow']==c['lights7']==c['lights11']==[4,4]
+    assert view.get(url).json()['count']==4
+
+def test_optional_warning_book_private_only(setup):
+    db,_,_,_,ingest,view=setup
+    uri='/api/warning-texts'
+    assert ingest.get(uri).status_code==404
+    assert view.get(uri).json()=={}
+    f=db.with_name('warning-texts.json')
+    f.write_text(json.dumps({'17':'Сообщение X','0':'ignored','9100':'ignored','1234':None,
+                             '007':'ignored','x':'ignored','18':'  '}))
+    assert view.get(uri).json()=={'17':'Сообщение X'}
+    assert view.get('/warning-texts.json').status_code==404
+    f.write_text('invalid')
+    assert view.get(uri).json()=={}

@@ -1,0 +1,122 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A06 · История автомобиля</title><link rel="stylesheet" href="/style.css"><body><main>
+<header>
+ <h1>QIYUAN <b>A06</b></h1>
+ <label id="picker" hidden>Автомобиль <select id="device"></select></label>
+ <button id="refresh" class="secondary">↻ Обновить</button>
+</header>
+<p id="error" role="alert" hidden></p>
+<section class="location">
+ <svg class="terrain" viewBox="0 0 430 180" aria-hidden="true">
+  <defs><path id="ridge" d="M-30 28Q30 5 61 40T150 100C238 134 239 8 322 6S390 65 460 34"/></defs>
+  <g fill="none" stroke="#517369"><use href="#ridge" y="-112"/><use href="#ridge" y="-98"/><use href="#ridge" y="-84"/><use href="#ridge" y="-70"/><use href="#ridge" y="-56"/><use href="#ridge" y="-42"/><use href="#ridge" y="-28"/><use href="#ridge" y="-14"/><use href="#ridge" y="0"/><use href="#ridge" y="14"/><use href="#ridge" y="28"/><use href="#ridge" y="42"/><use href="#ridge" y="56"/><use href="#ridge" y="70"/><use href="#ridge" y="84"/><use href="#ridge" y="98"/><use href="#ridge" y="112"/><use href="#ridge" y="126"/><use href="#ridge" y="140"/><use href="#ridge" y="154"/><use href="#ridge" y="168"/></g>
+  <circle cx="273" cy="105" r="65" fill="#d6fa84" fill-opacity=".08" stroke="#aacc85"/>
+  <circle cx="273" cy="105" r="24" fill="#d6fa84" fill-opacity=".22"/>
+  <path d="M273 105Q250 77 250 66a23 23 0 1 1 46 0Q296 77 273 105" fill="#d6fa84"/><circle cx="273" cy="66" r="8" fill="#213932"/>
+ </svg>
+ <div class="place"><p class="eyebrow">Последнее известное местоположение</p>
+ <h2 id="position">Точка пока не получена</h2>
+ <p id="positionTime"></p>
+ <a id="maps" class="button" target="_blank" rel="noopener noreferrer" hidden>К машине в Яндекс Картах ↗</a></div>
+</section>
+<nav aria-label="Разделы">
+ <button id="telemetryTab" aria-pressed="true">Обзор</button>
+ <button id="tripsTab" aria-pressed="false">Поездки</button>
+ <button id="historyTab" aria-pressed="false">История</button>
+ <button id="readingsTab" aria-pressed="false">Все показания</button>
+ <button id="startupTab" aria-pressed="false">Диагностика</button>
+</nav>
+<span id="status" role="status">Загрузка…</span>
+<div id="telemetryView">
+ <section id="summary"></section>
+ <div id="snapshotFlags" aria-label="Состояние при замере"></div>
+ <div id="cards" class="cards"></div>
+ <div id="vehicleStates" class="stateGrid"></div>
+<details class="panel" id="decodeInfo"><summary>О показаниях</summary><p>Все состояния относятся ко времени последнего снимка. «Нет данных» не означает «выключено». A/C показывает настройку кондиционера, а не непрерывную работу компрессора.</p><p>Пробеги на электричестве и с ДВС указаны за всё время. Подогрев и вентиляция показывают выбранную интенсивность, а не температуру сиденья.</p><p>«Перевод в P» — внеочередной снимок после перехода в парковку. «Автообновление» — снимок по расписанию. «Запуск приложения» — первый снимок после запуска фоновой службы, например после обновления APK. Первое автообновление новой версии выполняется после двух минут работы при включённом автомобиле. При недоступном интернете отправка пропускается без очереди.</p></details></div>
+<section id="tripsView" hidden>
+ <section class="panel journeys">
+  <div class="periodLine">
+   <div id="tripPeriod" class="switches" aria-label="Календарный период">
+    <button data-period="day">День</button><button data-period="week" aria-pressed="true">Неделя</button><button data-period="month">Месяц</button><button data-period="year">Год</button>
+   </div>
+   <div class="tripDates">
+    <button class="secondary" id="tripPrev" aria-label="Предыдущий период">‹</button>
+    <input type="date" id="tripDate" aria-label="Дата внутри периода" min="2000-01-01">
+    <button class="secondary" id="tripNext" aria-label="Следующий период">›</button>
+    <button class="secondary" id="tripNow">Сегодня</button>
+   </div>
+  </div>
+  <p id="tripPeriodLabel" role="status" class="muted"></p>
+  <div id="tripSummary"></div>
+  <details class="trendHelp"><summary>Как считаются поездки и пробег</summary>
+   <p>Периоды отсчитываются по UTC, неделя начинается в понедельник. Пробег — разница одометра между первым и последним доступными замерами периода. Участки до первого и после последнего снимка в расчёт не входят.</p>
+   <p>Поездка начинается с замера перед ростом одометра и заканчивается на последнем росте. Разрыв связи дольше 20 минут или выключение машины разделяет поездки. При непрерывной связи стоянка от 20 минут тоже разделяет их, а при переводе в P достаточно 10 минут. Короткие манёвры могут попасть в одну поездку.</p>
+   <p>Время указано приблизительно. Километры между поездками учитываются в общем пробеге отдельно. Расход на 100 км взят с бортового компьютера в конце наблюдаемого участка. Автомобиль может считать поездку с другого момента. Оценка по среднему расходу использует длину участка.</p>
+   <p>Для бензина и электроэнергии складываем изменения двух счётчиков за участок, как в штатном приложении. Шаг каждого счётчика — 0,1 л или 0,1 кВт⋅ч. В итог входят только поездки с обоими результатами. Отрицательный баланс означает, что за участок машина вернула больше электроэнергии, чем израсходовала. Расход из розетки по этим данным определить нельзя.</p>
+  </details>
+ </section>
+ <section class="panel" id="tripFeed" hidden>
+  <div class="periodLine">
+   <div class="switches" id="tripKinds"><button data-kind="trips" aria-pressed="true">Поездки</button><button data-kind="fills">Зарядки и заправки</button></div>
+   <span id="tripCount" class="muted"></span>
+  </div>
+  <p id="fillHint" class="muted" hidden>Предположительные пополнения от 5 процентных пунктов при небольшом пробеге. Показан интервал между замерами. Фактические время, объём и стоимость неизвестны.</p>
+  <div id="journeyList"></div>
+  <button class="secondary" id="moreTrips" hidden>Показать ещё</button>
+ </section>
+ <details id="costBox" class="panel" hidden>
+  <summary>Оценка расходов на поездки</summary>
+  <p>Укажи цены в рублях. Расчёт основан на пробеге и расходе по бортовому компьютеру. Потери при зарядке и километры без наблюдений не учтены. Цены остаются на этой странице до её перезагрузки.</p>
+  <div class="tripPrices"><label>Бензин, ₽/л<input id="fuelPrice" type="text" inputmode="decimal" placeholder="Цена за литр"></label>
+   <label>Электричество, ₽/кВт⋅ч<input id="powerPrice" type="text" inputmode="decimal" placeholder="Тариф"></label></div>
+  <output id="costResult"></output>
+ </details>
+</section>
+<div id="historyView" hidden>
+<section class="panel trends" aria-label="История показаний">
+ <div class="periodLine">
+  <div id="presets" class="switches" aria-label="Период">
+   <button data-days="1">Сегодня</button><button data-days="7" aria-pressed="true">7 дней</button><button data-days="30">30 дней</button><button data-days="90">90 дней</button>
+  </div>
+  <details id="customPeriod"><summary>Выбрать даты</summary><div class="toolbar"><label>С <input id="from" type="date"></label><label>По <input id="to" type="date"></label><button id="history">Показать</button></div></details>
+ </div>
+ <div id="periodStatus" class="muted" role="status"></div>
+ <div class="trendLayout" id="trendLayout" hidden>
+  <div class="catalog">
+   <div id="metricTabs" class="switches"><button data-mode="popular" aria-pressed="true">Популярные</button><button data-mode="other" aria-pressed="false">Остальные</button></div>
+   <input type="search" id="metricSearch" aria-label="Поиск по всем показателям" placeholder="Найти среди всех показателей">
+   <select id="metricGroup" aria-label="Группа показаний" hidden></select>
+   <label class="changesOnly"><input type="checkbox" id="changesOnly">Только с изменениями</label>
+   <div id="metricList" aria-label="Показатели"></div>
+  </div>
+  <div id="plot">
+   <div class="plotTitle"><h2 id="metricTitle"></h2><span class="muted" id="rangeInfo"></span></div>
+   <div id="chartStats"></div>
+   <div class="switches" id="chartScale" aria-label="Шкала графика"><button data-scale="sample" aria-pressed="true">По замерам</button><button data-scale="time" aria-pressed="false">По времени</button></div>
+   <svg id="chart" role="img" aria-label="График"></svg>
+   <div class="cursorBar">
+    <button class="secondary" id="previousPoint" aria-label="Предыдущая точка">‹</button>
+    <output id="chartPoint" aria-live="polite"></output>
+    <button class="secondary" id="nextPoint" aria-label="Следующая точка">›</button>
+    <button id="openPoint" class="secondary">Открыть снимок ↗</button>
+   </div>
+   <p id="chartHint" class="muted"></p>
+   <details class="trendHelp"><summary>Что означает показатель</summary><p id="metricHelp"></p></details>
+  </div>
+ </div>
+</section>
+<section class="panel"><h2>Последние события</h2>
+<div id="events"></div><button id="more" class="secondary">Ещё обновления</button></section></div>
+<div id="readingsView" hidden>
+<div class="toolbar"><button id="latestReadings" class="secondary">Последний снимок</button><button id="backHistory" class="secondary">К событиям</button></div>
+<section class="panel" id="readingsPanel"><h2>Показания и настройки</h2><p id="readingsTime" class="muted"></p><p class="muted">Открой карточку, чтобы понять значение. Исходные коды находятся внутри подробностей.</p>
+<div class="toolbar"><input id="readingSearch" type="search" placeholder="Найти: дверь, зарядка, климат…" aria-label="Поиск показаний"><select id="readingFilter" aria-label="Вид показаний"><option value="decoded">Расшифрованные</option><option value="all">Все полученные поля</option><option value="unknown">Требуют расшифровки</option></select><span id="readingCount" class="muted"></span></div>
+<div id="readings" class="readingsGrid"></div><details id="rawPanel" hidden><summary>Исходный JSON снимка</summary><pre id="raw"></pre></details></section></div>
+<section id="startupView" hidden><section id="observations" class="panel" aria-live="polite"></section><details id="warningBook" class="panel" hidden>
+ <summary>Справочник сообщений автомобиля <span class="muted" id="warningBookCount"></span></summary>
+ <p class="muted">Тексты из мультимедиа для разных комплектаций. Присутствие в справочнике не означает, что сообщение появлялось. X обозначает число, которое подставляет автомобиль.</p>
+ <input id="warningQuery" type="search" placeholder="Код или часть сообщения" aria-label="Найти сообщение автомобиля">
+ <p id="warningResult" class="muted" role="status"></p><div id="warningMatches"></div>
+ <button id="moreWarnings" class="secondary" hidden>Показать ещё</button>
+</details>
+<section id="lampPanel" class="panel" aria-label="Индикаторы последнего снимка"></section><h2>Диагностика запуска</h2><p class="muted">Отчёты стартовой проверки. Отсутствие отчёта не означает отсутствие ошибок.</p>
+<div id="startupReports"></div><button id="moreDiagnostics" class="secondary" hidden>Более ранние проверки</button></section><footer>Только LAN / VPN</footer></main><script src="/startup-guide.js"></script><script src="/signal-guide.js"></script><script src="/app.js"></script></body></html>

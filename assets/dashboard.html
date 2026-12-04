@@ -1,0 +1,1171 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:"><title>A06 · Состояние автомобиля</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1116;--panel:#141e26;--line:#26343f;--text:#edf4f5;--muted:#96aab7;--accent:#95e2c3;--soft:#1b3934;--amber:#efca85}*{box-sizing:border-box}body{margin:0;font:18px/1.45 system-ui,-apple-system,sans-serif;color:var(--text);background:var(--bg)}button,input,select{font:inherit}button{cursor:pointer;border:0}button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:3px}.app{display:grid;grid-template-columns:224px 1fr;min-height:100vh}.side{border-right:1px solid var(--line);padding:28px 16px;display:flex;flex-direction:column;position:sticky;top:0;height:100vh}.brand{padding:0 15px 26px}.brand b{font-size:32px;letter-spacing:-1px}.brand span{color:var(--accent)}.brand small{display:block;color:var(--muted);font-size:12px;letter-spacing:1.6px;margin-top:4px}nav{display:flex;flex-direction:column;gap:6px}.nav{color:#b3c4cd;background:none;text-align:left;padding:13px 14px;border-radius:12px;display:flex;justify-content:space-between;gap:8px;font-size:17px}.nav.active{background:var(--soft);color:var(--accent)}.count{font-size:13px;opacity:.7;align-self:center}.sidefoot{margin-top:auto;padding:20px 14px 0;color:var(--muted);font-size:13px}.sidefoot .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);margin-right:7px}.main{padding:28px 34px 50px;min-width:0}header{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:20px}.eyebrow{font-size:12px;letter-spacing:1.7px;color:var(--muted);font-weight:600}h1{font-size:29px;letter-spacing:-.5px;line-height:1.2;margin:7px 0 0}.actions{display:flex;align-items:center;gap:12px}.primary{background:var(--accent);color:#11251f;font-weight:650;padding:15px 23px;border-radius:13px;min-width:190px}.primary:disabled{opacity:.55;cursor:default}.secondary{background:#22313b;color:var(--text);padding:13px 18px;border-radius:12px}.statusbar{display:flex;align-items:center;justify-content:space-between;gap:16px;border:1px solid var(--line);border-radius:12px;padding:12px 16px;color:var(--muted);font-size:14px;margin-bottom:24px}.statusbar b{color:var(--text);font-weight:500}.progress{height:3px;background:var(--line);margin:-15px 0 23px;border-radius:3px;overflow:hidden}.progress i{display:block;background:var(--accent);height:100%;width:0;transition:width .2s}.error{padding:13px 16px;background:#362e20;border:1px solid #6a5734;border-radius:12px;color:var(--amber);margin-bottom:18px;font-size:15px}.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:20px}.metric{border:1px solid var(--line);border-radius:18px;background:linear-gradient(130deg,#182630,#121c24);padding:22px;min-height:154px}.metric:first-child{background:linear-gradient(130deg,#203d36,#142720);border-color:#3b6154}.metric .label{font-size:15px;color:#b6c9d2}.metric .value{font-size:40px;line-height:1.2;font-weight:650;letter-spacing:-1.2px;margin:16px 0 9px;white-space:nowrap}.metric .unit{font-size:19px;font-weight:400;letter-spacing:0;margin-left:5px;color:var(--muted)}.metric .caption{font-size:12px;color:var(--muted)}.meter{height:4px;background:#284236;border-radius:4px;overflow:hidden;margin-top:15px}.meter i{height:100%;background:var(--accent);display:block}.overviewgrid{display:grid;grid-template-columns:1.15fr 1fr;gap:18px}.panel{border:1px solid var(--line);background:var(--panel);border-radius:18px;padding:22px}.panel h2{font-size:19px;margin:0 0 3px;font-weight:600}.sub{font-size:13px;color:var(--muted);margin:0 0 16px}.tires{display:grid;grid-template-columns:1fr 125px 1fr;grid-template-rows:1fr 1fr;align-items:center;gap:14px;max-width:500px;margin:14px auto}.car{grid-column:2;grid-row:1/3;width:100%;height:205px}.tire{background:#0f1921;border-radius:13px;border:1px solid var(--line);padding:13px;text-align:center}.tire span{color:var(--muted);font-size:12px;display:block}.tire strong{font-weight:600;font-size:25px}.tire small{font-size:13px;color:var(--muted);margin-left:5px}.facts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}.fact{border-bottom:1px solid var(--line);padding:8px 0 15px}.fact span{display:block;font-size:13px;color:var(--muted)}.fact b{font-size:23px;font-weight:500}.note{color:var(--muted);font-size:13px;margin-top:19px;line-height:1.6}.empty{border:1px dashed #3a4d58;border-radius:18px;padding:32px;margin-top:22px;max-width:720px}.empty h2{font-size:23px;margin:0 0 8px}.empty p{color:var(--muted);margin:0;font-size:16px}.sectionhead{display:flex;justify-content:space-between;align-items:end;margin:5px 0 18px;gap:20px}.sectionhead h2{font-size:23px;margin:0}.filters{display:flex;gap:12px;margin-bottom:20px;align-items:center;flex-wrap:wrap}.search{background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:12px;padding:13px 17px;min-width:200px;flex:1}.filterbutton{background:var(--panel);color:var(--muted);border:1px solid var(--line);border-radius:12px;padding:13px 16px;font-size:14px}.filterbutton.on{color:var(--accent);border-color:#527b6c}.signalgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.signal{background:var(--panel);border:1px solid var(--line);border-radius:14px;min-width:0}.signal summary{list-style:none;padding:18px;cursor:pointer}.signal summary::-webkit-details-marker{display:none}.signal .topline{display:flex;justify-content:space-between;gap:14px}.signal .name{font-size:16px;font-weight:500;overflow-wrap:anywhere}.signal .origin{font-size:10px;letter-spacing:.6px;color:var(--muted);white-space:nowrap;padding-top:4px}.signal .reading{font-size:24px;margin-top:9px;overflow-wrap:anywhere;line-height:1.35;color:var(--text)}.signal .hint{font-size:12px;color:var(--muted);margin-top:7px}.signal.unavailable{opacity:.62}.signal.unavailable .reading{font-size:17px}.signal .explanation{font:16px/1.6 system-ui,sans-serif;color:#b6c9d2;margin:0;padding:16px 18px;border-top:1px solid var(--line)}.signal .details{border-top:1px solid var(--line);margin:0;padding:14px 18px;color:var(--muted);font:13px/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}.nothing{padding:30px;text-align:center;color:var(--muted)}[hidden]{display:none!important}.badge{font-size:12px;border:1px solid var(--line);padding:6px 11px;border-radius:20px;color:var(--muted)}@media(min-width:1900px){body{font-size:22px}.app{grid-template-columns:270px 1fr}.nav{font-size:21px;padding:16px}.brand b{font-size:40px}.main{padding:38px 48px}.metric{padding:30px;min-height:190px}.metric .value{font-size:55px}.metric .label{font-size:19px}h1{font-size:36px}.panel h2{font-size:24px}.signal .name{font-size:20px}.signal .reading{font-size:29px}.statusbar{font-size:17px}.panel{padding:28px}.car{height:255px}.tires{max-width:600px;grid-template-columns:1fr 160px 1fr}.tire strong{font-size:32px}.tire span{font-size:16px}.fact span{font-size:17px}.fact b{font-size:29px}}@media(max-width:1050px){.app{grid-template-columns:185px 1fr}.main{padding:23px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.overviewgrid{grid-template-columns:1fr}.nav{font-size:15px}.signalgrid{grid-template-columns:1fr}header{align-items:start}.primary{min-width:155px;padding:14px}.side{padding:24px 10px}.brand{padding-left:12px}h1{font-size:25px}}@media(max-width:640px){.app{display:block}.side{position:static;height:auto;padding:14px;border-right:0;border-bottom:1px solid var(--line)}.brand{padding:0 8px 12px}.brand b{font-size:26px}.brand small,.sidefoot{display:none}nav{flex-direction:row;overflow:auto}.nav{white-space:nowrap}.main{padding:18px}header{flex-direction:column;gap:16px}.actions{width:100%}.primary{flex:1}.statusbar{font-size:12px;align-items:start}.metrics{gap:10px}.metric{padding:16px}.metric .value{font-size:31px}.metric .label{font-size:13px}.signalgrid{grid-template-columns:1fr}.tires{grid-template-columns:1fr 90px 1fr}}
+.lifetime{grid-template-columns:repeat(3,minmax(0,1fr))}.metric.pending{border-style:dashed}.metric.pending .caption{color:var(--amber)}.groupcaption{font-size:13px;letter-spacing:1.2px;color:var(--muted);margin:23px 0 12px;text-transform:uppercase}.metric .caption{line-height:1.5}.hint{line-height:1.5}.signal .reading{overflow-wrap:anywhere}.metric .label{min-height:23px}@media(max-width:1050px){.lifetime{grid-template-columns:repeat(2,minmax(0,1fr))}.lifetime .metric:first-child{grid-column:1/-1}}@media(max-width:420px){.metrics{grid-template-columns:1fr}.lifetime .metric:first-child{grid-column:auto}.statusbar{flex-wrap:wrap}}
+.metric .caption{font-size:13px}.statusbar{flex-wrap:wrap}.signal .origin{white-space:nowrap}.fact b{overflow-wrap:anywhere}.groupcaption{margin-top:20px}@media(min-width:1900px){.metric .caption{font-size:16px}.sub,.note{font-size:16px}.metric.pending .label{font-size:18px}}
+.pollpanel{margin-bottom:22px;border:1px solid var(--line);border-radius:16px;background:var(--panel);padding:16px 20px}.pollpanel summary{cursor:pointer;font-size:18px}.pollcontrols{display:flex;align-items:center;flex-wrap:wrap;gap:18px;margin-top:18px}.pollcontrols label{display:flex;align-items:center;gap:10px;font-size:16px}.pollcontrols select{background:#20313a;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px}.pollcontrols input{width:22px;height:22px;accent-color:var(--accent)}.pollhint{font-size:14px;color:var(--muted);line-height:1.6;margin-top:12px}.locationpanel{margin-top:18px}.coordinates{font-size:28px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.locationpanel .facts{margin-top:5px}@media(max-width:640px){.coordinates{font-size:22px}.pollcontrols{align-items:stretch;flex-direction:column}}
+details.metric>summary{list-style:none;cursor:pointer}details.metric .explanation{font-size:14px;line-height:1.55}.signal>summary .hint{overflow-wrap:anywhere}.startupSources{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}.startupSummary p,.startupEvents p{line-height:1.55}.startupEvents .panel{margin-top:12px}.startupEvents summary{cursor:pointer}[hidden]{display:none!important}
+:root{--bg:#0e131b;--panel:#19212d;--line:#313d4c;--muted:#acbacc;--mint:#d6fa84;--accent:var(--mint);--white:#f4f7fb;--blue:#a5b9ff}
+.actions{flex-wrap:wrap}
+.overview{font-variant-numeric:tabular-nums}
+.overview .cards,.overview .stateGrid{display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.overview .card,.overview .statePanel{border:1px solid var(--line);border-radius:20px;background:var(--panel);padding:20px;min-width:0}
+.overview .locationpanel{margin:0;background:linear-gradient(115deg,#1c302d,#27443c);padding:16px 22px;border-radius:20px;border:1px solid #3f6052}
+.overview h2,.overview h3,.overview p{margin:0}
+.overview h2{font-size:22px;margin-bottom:12px}
+.overview .locationpanel h2{font-size:15px;text-transform:uppercase;color:var(--mint);margin:0;letter-spacing:.1em}
+.overview .coordinates{font-size:28px;letter-spacing:-.02em;color:var(--white)}
+.overview .locationpanel div{font-size:16px}
+.overview .pair,.overview .stateRow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.overview .unknown,.overview .off,.overview small,.overview details p,.overview .unit{color:var(--muted)}
+.overview .open{color:#ffce89}
+.overview button{min-height:48px;border-radius:10px}
+.overview details p{font-size:16px}
+#content .overview :is(.cabinFact,.stateRow,.metricHelp summary,.pair,.trip summary,.rowSelector button,.modes,#snapshotFlags>*){font-size:17px}
+#content .overview small{font-size:15px}
+.overview summary{min-height:38px}
+@media(max-width:960px){#content .overview .stateGrid{grid-template-columns:1fr}#content .overview .cards{grid-template-columns:repeat(2,minmax(0,1fr))}.overview .odo{grid-column:1/-1}}
+@media(max-width:560px){#content .overview .cards{grid-template-columns:1fr}}
+
+</style>
+<div class="app"><aside class="side"><div class="brand"><b>A06<span> /</span></b><small>СОСТОЯНИЕ АВТОМОБИЛЯ</small></div><nav id="nav"></nav><div class="sidefoot"><span class="dot"></span>Телеметрия автомобиля<br>v0.19.29</div></aside><main class="main"><header><div><div class="eyebrow">QIYUAN A06</div><h1 id="heading">Состояние автомобиля</h1></div><div class="actions"><button class="secondary" id="settings" aria-controls="settingsPanels" aria-expanded="false">Настройки</button><button class="secondary" id="cancel" hidden>Отмена</button><button class="primary" id="refresh">↻ &nbsp; Обновить всё</button></div></header><div class="statusbar"><span id="status">Снимок ещё не получен</span><span id="count"></span></div><div class="progress" id="progress" hidden><i id="bar"></i></div><div class="error" id="error" role="status" hidden></div><div id="settingsPanels" hidden><details class="pollpanel" id="pollPanel"><summary>Автозапуск и координаты</summary><div class="pollcontrols"><label>Интервал <select id="pollInterval" aria-label="Интервал автоопроса"><option value="5">5 минут</option><option value="4">4 минуты</option><option value="3">3 минуты</option><option value="2">2 минуты</option></select></label><label><input type="checkbox" id="locationEnabled" checked>Получать координаты</label><button class="secondary" id="autoToggle" disabled>Загрузка…</button></div><button class="filterbutton" id="backgroundLocation">Разрешить координаты при автозапуске</button><p class="pollhint" id="backgroundLocationHint">Для координат без открытия приложения: разрешения Android → Местоположение → Разрешить в любом режиме.</p><p class="pollhint" id="serviceMessage">Проверяю состояние службы…</p><p class="pollhint">Первый автоматический снимок — через 2 минуты после включения. Ручное обновление — сразу. Сбор работает при включённом автомобиле и останавливается при выключении. После загрузки Android служба запускается автоматически, если это разрешает система. Если после сна опрос не возобновился, открой приложение. Выключение экрана само по себе не выключает сбор. Координаты — вместе с опросом, поиск до 30 секунд. История не сохраняется.</p></details><details class="pollpanel" id="uploadPanel"><summary>Отправка на домашний сервер</summary><p class="pollhint">По расписанию и при включении / выключении автомобиля. Неудачная отправка пропускается без очереди. Сначала зарегистрируй публичный ключ на сервере.</p><div class="pollcontrols"><label>HTTPS-адрес <input id="uploadEndpoint" type="url" placeholder="https://ingest.example.org/v1/ingest" style="min-width:240px;max-width:100%;color:inherit;background:var(--panel);border:1px solid var(--line);padding:12px;border-radius:8px"></label><label><input id="uploadEnabled" type="checkbox">Отправлять данные</label><button class="secondary" id="saveUpload">Сохранить</button><button class="secondary" id="identity">Скопировать публичный ключ</button></div><p id="uploadStatus" class="pollhint">Отправка выключена</p><pre id="publicIdentity" hidden style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details></div><div id="content"></div></main></div>
+<!-- STARTUP_GUIDE_START -->
+<script>
+/* Shared display for bounded, metadata-only startup reports. */
+(function(root){'use strict';
+const names={'org.qiyuan.community.telemetry':'A06 Телеметрия'};
+const statuses={checked:'Проверено',error:'Проверка не удалась',timeout:'Проверка не завершилась за 5 секунд'};
+const kinds={crash:'Приложение аварийно завершилось',native_crash:'Сбой нативного компонента приложения',anr:'Приложение не отвечало',initialization_failure:'Не удалось инициализировать приложение'};
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const when=t=>{const d=new Date(t);return Number.isNaN(d.getTime())?'Время неизвестно':d.toLocaleString('ru-RU');};
+function render(d){
+ if(!d)return '<div class="panel"><h2>Проверка запуска ещё не получена</h2><p>Отчёт собирается один раз после двух минут работы при включённом автомобиле. Проверяются только сбои самого приложения.</p></div>';
+ const sources=(Array.isArray(d.sources)?d.sources:[]).filter(s=>Object.prototype.hasOwnProperty.call(statuses,s.status)),events=Array.isArray(d.events)?d.events:[],available=sources.filter(s=>s.status==='checked').length;
+ const summary=events.length?'Обнаружено событий: '+events.length:available?'В доступной истории сбоев не найдено':'Проверка приложения недоступна';
+ return '<div class="panel startupSummary"><h2>'+esc(summary)+'</h2>'+(d.telemetry_read_status==='failed'?'<p class="note">Первый снимок автомобиля получить не удалось. Отправлен только отчёт диагностики.</p>':'')+'<p>Период проверки · '+esc(when(d.window_start))+' — '+esc(when(d.checked_at))+'</p>'+(d.truncated&&available?'<details class="note"><summary>О полноте проверки</summary><p>Приложение проверяет до 16 последних завершений процессов на приложение и учитывает только события за период запуска. В проверку могла не попасть часть записей Android. Снимки автомобиля и поездки сохраняются отдельно. Ничего очищать не нужно.</p></details>':'')+'</div><div class="startupSources">'+sources.map(s=>'<article class="panel"><h3>'+esc(names[s.package_name]||s.package_name)+'</h3><p>'+esc(statuses[s.status]||'Неизвестный результат проверки')+'</p></article>').join('')+'</div><div class="startupEvents">'+events.map(e=>'<details class="panel"><summary>'+esc(names[e.package_name]||e.package_name)+' · '+esc(kinds[e.kind]||'Неизвестное событие')+'</summary><p>'+esc(when(e.time))+'</p><p>Android сохранил запись о завершении процесса. Для причины может потребоваться отдельная проверка по ADB.</p><p>Процесс: '+esc(e.process_name)+'</p></details>').join('')+'</div><p class="note">Проверка охватывает только запуск. Обычное закрытие приложения при выключении автомобиля не считается сбоем.</p>';
+}
+root.StartupGuide={render};
+})(typeof globalThis!=='undefined'?globalThis:this);
+
+</script>
+<!-- STARTUP_GUIDE_END -->
+<!-- SIGNAL_GUIDE_START -->
+<script>
+/* Shared, source-bound reading guide. No vehicle calls. */
+(function(root){'use strict';
+const labels={
+'soc.soc':['Заряд батареи','%'],'mileage.dtedisplay':['Запас хода на электричестве','км'],'fuel_left_dte':['Запас хода на бензине','км'],'fuel_left_percent':['Топливо в баке','%'],'speed.speedval':['Скорость','км/ч'],'temperature':['Наружная температура','°C'],'mileage_total':['Суммарный запас хода','км'],'mileage.odo':['Поле пробега приборки',''],'gear.gear':['Положение селектора',''],'drvmode':['Режим движения',''],'charge.soc':['Заряд в зарядном экране','%'],'charge.range':['Запас хода в зарядном экране','км'],
+'ID_DRIVE_TOTAL_MILE_VALUE':['Общий пробег','км',0.1], 'ID_ENERGY_REMAINING_MILEAGE_STATE':['Запасы хода — исходный массив',''],
+'ID_ENERGY_VEHICLE_FUEL_STATUS':['Состояние топливной системы',''],'ID_ENERGY_BCU_STATUS':['Состояние блока батареи',''],'ID_ENERGY_HV_BATT_STATUS':['Высоковольтная батарея',''],
+'ID_AC_AUTO_MODE':['Автоматический режим климата',''],'ID_AC_CIRCLE_MODE':['Рециркуляция воздуха',''],'ID_AC_TMP_VALUE':['Заданная температура','°C'],'ID_AC_FAN_SPEED_VALUE':['Уровень вентилятора',''],'ID_AC_ON_SWITCH':['Состояние кондиционера',''],'ID_AC_FRONT_MODE':['Режим переднего климата',''],'ID_AC_TEMP_REGION_SYNC_MODE':['Синхронизация климатических зон',''],'ID_AC_MAX_REFRIGERATION_MODE':['Максимальное охлаждение',''],'ID_AC_MAX_HOT_MODE':['Максимальный обогрев',''],'ID_MIRROR_DEFROSTER_STATUS':['Обогрев / обдув стекла — исходный код',''],
+'ID_DOOR_OPEN_STATUS':['Состояние дверей',''],'ID_WINDOW_LOCK_STATUS':['Блокировка стеклоподъёмников',''],'ID_DOOR_CHILD_LOCK_STATUS':['Детский замок',''],'ID_DOOR_UNLOCK_MODE':['Режим разблокировки дверей',''],'ID_DOOR_PARKING_LOCK_STATUS':['Автоматическое отпирание при парковке',''],'ID_MIRROR_AUTO_FOLD_STATUS':['Автоматическое складывание зеркал',''],
+'ID_DRIVING_MODE':['Режим движения',''],'ID_DRIVE_GEAR_VALUE':['Состояние коробки передач',''],'ID_DRIVE_HDC_SWITCH':['Помощь при спуске',''],'ID_DRIVE_BRAKING_MODE':['Режим торможения',''],'ID_DRIVE_STEER_MODE':['Режим рулевого управления',''],'ID_ENERGY_EPB_STATUS':['Стояночный тормоз',''],'ID_ENERGY_RECYCLER_PERCENT_VALUE':['Рекуперация энергии',''],
+'ID_LIGHT_FRONT_LIGHT_SWITCH':['Передние фары',''],'ID_LIGHT_LOBEAM_STATUS':['Ближний свет',''],'ID_LIGHT_HIBEAM_STATUS':['Дальний свет',''],'ID_LIGHT_REAR_FOG_SWITCH':['Задний противотуманный свет',''],'ID_LIGHT_DAY_RUNNING_SWITCH':['Дневные ходовые огни',''],'ID_LIGHT_TOP_TO_DOOR_SWITCH':['Свет салона при открытии дверей',''],
+'ID_SEAT_LEARN_STATUS':['Калибровка сиденья',''],'ID_SEAT_SEAT_IN_OUT':['Комфортная посадка водителя',''],'ID_SEAT_SECOND_ROW_IN_OUT':['Комфортная посадка второго ряда',''],'ID_SEAT_COMFORTABLE_INOUT_SWITCH':['Комфортная посадка пассажира',''],'ID_SEAT_COMFORT_IN_OUT_RUN_STATUS':['Состояние комфортной посадки',''],
+'ID_ENERGY_WIRELESS_CHRG_SWITCH':['Беспроводная зарядка',''],'ID_SCREEN_ROTATE_ADJUST_VALUE':['Положение экрана','']};
+Object.assign(labels,{
+'ID_DRIVE_REEV_TOTAL_MILE_VALUE':['Накопленные пробеги электро и ДВС',''],
+'vehicle.drive.totalMileageElectricity':['Накопленный пробег на электро','км'],
+'vehicle.drive.totalMileageFuel':['Накопленный пробег с ДВС','км'],
+'vehicle.drive.totalVoltage':['Напряжение тяговой батареи','В'],
+'vehicle.drive.totalCurrent':['Индикатор тока HMI — неполный диапазон','А'],
+'vehicle.drive.averageTemperature':['Средняя температура батареи','°C'],
+'ID_OTHER_TANK_TURN_SWITCH':['Шасси и система стабилизации ESP',''],
+'ID_DRIVE_ENGINE_RUN_STATUS':['Состояние силовой установки',''],
+'ENV_OUTSIDE_TEMPERATURE':['Наружная температура','°C'],
+'HVAC_TEMPERATURE_CURRENT':['Температура салона — исходное значение',''],
+'HVAC_TEMPERATURE_SET':['Заданная температура — исходное значение',''],
+'ID_DOOR_TRUNK_STATUS':['Состояние багажника',''],
+'ADS_OAStatus':['Подсказка ассистента движения · OA',''],
+'AD_AEBActive':['Автоматическое экстренное торможение (AEB)',''],
+'AD_FCTBActive':['Торможение при поперечном движении спереди (FCTB)',''],
+'AD_RCTBActive':['Торможение при поперечном движении сзади (RCTB)',''],
+'FunSafe_WarningIdx':['Код предупреждения функциональной безопасности',''],
+'limitspeed':['Ограничение скорости — исходный код',''],
+'front_calc_pvalue':['Опорное давление передней оси — не датчик колеса',''],
+'rear_calc_pvalue':['Опорное давление задней оси — не датчик колеса',''],
+'ID_AC_INNER_PM_VALUE':['Частицы в салоне — требует проверки датчика',''],
+'ID_AC_INNER_CO2_VALUE':['CO₂ в салоне — требует проверки датчика','']});
+const tireLabels={'tpmsfl.p':'Переднее левое','tpmsfr.p':'Переднее правое','tpmsrl.p':'Заднее левое','tpmsrr.p':'Заднее правое'};
+for(const [k,v] of Object.entries(tireLabels))labels[k]=['Давление · '+v.toLowerCase(),'бар'];
+
+Object.assign(labels,{
+ 'ID_WINDOW_POSITION':['Открытие окна',''],
+ 'ID_OTHER_WIRELS_CHARGE_STATUS':['Беспроводная зарядка · настройка',''],
+ 'ID_LIGHT_REAR_FOG_SWITCH':['Задний противотуманный свет · настройка','']
+});
+const explanations={
+ 'soc.soc':'Какую долю заряда показывает автомобиль. Это не здоровье батареи и не её ёмкость в кВт⋅ч.',
+ 'mileage.dtedisplay':'Оценка оставшегося пути на электричестве. Она меняется с условиями поездки и не гарантирует указанное расстояние.',
+ 'fuel_left_dte':'Оценка автомобиля, сколько ещё можно проехать на бензине. Это не пробег двигателя за всё время.',
+ 'fuel_left_percent':'Оставшееся топливо в процентах по данным машины. Литры по этому числу не вычисляются.',
+ 'ID_DRIVE_TOTAL_MILE_VALUE':'Накопленный общий пробег автомобиля. Не вычисляется нашим приложением и не зависит от GPS.',
+ 'ID_DRIVE_REEV_TOTAL_MILE_VALUE':'Накопленный пробег на электричестве и с ДВС за всё время. Автомобиль передаёт оба счётчика в десятых долях километра.',
+ 'ID_AC_TMP_VALUE':'Температура, которую попросили поддерживать настройкой климата. Это не измеренная температура воздуха в салоне.',
+ 'ID_AC_FAN_SPEED_VALUE':'Выбранная ступень вентилятора: 0–9. Это не обороты в минуту и не процент мощности.',
+ 'ID_DOOR_OPEN_STATUS':'Положение двери в момент замера. Замок и положение двери определяются отдельно.',
+ 'ID_WINDOW_POSITION':'Насколько открыто окно по шкале штатного приложения. 0% — закрыто, 100% — полностью открыто. Это не точный размер щели в сантиметрах.',
+ 'ID_LIGHT_REAR_FOG_SWITCH':'Положение переключателя заднего противотуманного света.',
+ 'ID_OTHER_WIRELS_CHARGE_STATUS':'Разрешена ли работа беспроводной зарядки. «Включена» не означает, что телефон лежит на площадке и получает энергию.',
+ 'temperature':'Температура снаружи по данным машины на момент чтения.',
+ 'ENV_OUTSIDE_TEMPERATURE':'Наружная температура из отдельного свойства автомобиля. Может обновляться не одновременно с приборкой.',
+ 'HVAC_TEMPERATURE_CURRENT':'Потенциальный датчик температуры салона. В штатном коде есть неоднозначный пересчёт; до сверки градусы не показываются.',
+ 'ID_ENERGY_BCU_STATUS':'Пакет нескольких сигналов блока батареи. Индексы массива ещё не расшифрованы: это не одно измерение и не список ошибок.',
+ 'ID_DRIVE_ENGINE_RUN_STATUS':'Пакет из 24 значений. Штатное приложение использует часть полей для проверки доступности специального режима ДВС. Единицы меняющихся полей пока неизвестны.',
+ 'ID_OTHER_TANK_TURN_SWITCH':'В пакете 45 полей. Штатная система использует одно из них для комфортного торможения CST. Его настройка уже показана отдельно. Остальные числа пока нельзя надёжно перевести в показания.',
+ 'speed.speedval':'Поле скорости приборки. Масштаб этого пути ещё не подтверждён, поэтому оно не используется как спидометр.',
+ 'ADS_OAStatus':'Статус подсказки на штатном экране. Вместе с ним система передаёт направление и расстояния. Какой манёвр обозначают коды, пока неизвестно.',
+ 'AD_AEBActive':'Сигнал экстренного торможения при угрозе столкновения. Коды A06 пока не подтверждены. Краткое срабатывание между замерами могло не попасть в снимок.',
+ 'AD_FCTBActive':'Сигнал автоматического торможения, когда кто-то пересекает путь перед автомобилем. Коды A06 пока не подтверждены. Краткое срабатывание между замерами могло не попасть в снимок.',
+ 'AD_RCTBActive':'Сигнал автоматического торможения, когда кто-то пересекает путь позади автомобиля. Коды A06 пока не подтверждены. Краткое срабатывание между замерами могло не попасть в снимок.',
+ 'FunSafe_WarningIdx':'Код предупреждения от системы функциональной безопасности автомобиля. Расшифровка кодов пока неизвестна. По нулю нельзя судить об исправности систем.',
+ 'limitspeed':'Исходный код ограничения скорости. Большие служебные числа не переводятся в км/ч.',
+ 'ID_AC_INNER_PM_VALUE':'Поле частиц в салоне. Наличие датчика зависит от комплектации. Единицы измерения неизвестны.',
+ 'ID_AC_INNER_CO2_VALUE':'Поле CO₂ в салоне. Нули без проверки датчика не означают чистый воздух.'
+};
+
+Object.assign(explanations,{
+ ID_ENERGY_BCU_STATUS:'Пакет блока тяговой батареи. Ниже отдельно показаны найденные поля зарядки и подогрева. Сам массив не является одним измерением или списком ошибок.',
+ ID_ENERGY_VEHICLE_FUEL_STATUS:'Пакет счётчиков и расхода топлива. Расход за текущую поездку рассчитан автомобилем и показан отдельно.',
+ ID_ENERGY_VEHICLE_CNSE_STATUS:'Пакет электрического расхода. Для текущей поездки установлены отдельный элемент и шкала кВт⋅ч/100 км. Другие элементы массива могут иметь другую кодировку.',
+ ID_EV_CHARGE_PORT_OPEN:'Положение крышки зарядного разъёма. Открытая крышка не означает подключённый кабель или начавшуюся зарядку.',
+ ID_ENERGY_RECYCLER_PERCENT_VALUE:'Настройка рекуперации — замедления с возвратом энергии при отпускании педали. Это код режима, а не готовый процент.',
+ ID_AC_ON_SWITCH:'При включённом A/C климатическая установка может охлаждать и осушать воздух.',
+ ID_AC_TEMP_REGION_SYNC_MODE:'При включённой синхронизации климатические зоны используют связанную настройку температуры. Это настройка, а не измерение температуры.',
+ ID_AC_MAX_REFRIGERATION_MODE:'Режим максимально интенсивного охлаждения салона. Показывает выбранный режим климата, а не фактическую мощность.',
+ ID_ENERGY_EPB_STATUS:'Пакет состояний электрического стояночного тормоза. Отдельные элементы ещё не сопоставлены с состояниями «затянут» и «отпущен».',
+ ID_SEAT_LEARN_STATUS:'Служебное состояние обучения крайним положениям кресла. Не показывает температуру или обогрев сиденья.',
+ ID_SEAT_COMFORTABLE_INOUT_SWITCH:'Настройка перемещения кресла для удобного входа и выхода. Не означает, что кресло движется в момент снимка.',
+ ID_SEAT_SEAT_IN_OUT:'Настройка комфортной посадки водителя: кресло может отъезжать при выходе. Таблица кодов пока не подтверждена.',
+ ID_DRIVING_MODE:'Выбранный режим движения. Его кодировка зависит от штатного канала; не угадываем Eco/Comfort/Sport по номеру.',
+ ID_LIGHT_FRONT_LIGHT_SWITCH:'Настройка переднего света, которая может включать автоматический режим. Не равна факту включения ближнего света.',
+ ID_DOOR_CHILD_LOCK_STATUS:'Детский замок запрещает открывать заднюю дверь из салона. Для каждой стороны машина передаёт отдельное состояние.',
+ ID_WINDOW_LOCK_STATUS:'При включённой блокировке пассажир не может управлять стеклом со своей двери.',
+ ID_MIRROR_AUTO_FOLD_STATUS:'Настройка автоматического складывания зеркал. Это не текущее положение зеркал.',
+});
+Object.assign(labels,{ID_ENERGY_VEHICLE_FUEL_STATUS:['Расход топлива и счётчики',''],ID_ENERGY_VEHICLE_CNSE_STATUS:['Электрический расход и счётчики',''],ID_ENERGY_BCU_STATUS:['Тяговая батарея: составной пакет',''],ID_ENERGY_RECYCLER_PERCENT_VALUE:['Режим рекуперации','']});
+const groups={energy:'Энергия и зарядка',drive:'Движение',body:'Двери, окна и кузов',climate:'Климат',seats:'Сиденья',tires:'Шины',lights:'Освещение',assist:'Помощники',other:'Другие сигналы'};
+const windows={16:'Переднее левое окно',64:'Переднее правое окно',256:'Заднее левое окно',1024:'Заднее правое окно',65536:'Люк'};
+const doors={1:'Передняя левая дверь',4:'Передняя правая дверь',16:'Задняя левая дверь',64:'Задняя правая дверь'};
+const definitions={};
+function def(key,source,areas,title,explanation,read,topic){definitions[key]={source,areas,title,explanation,read,topic};}
+const num=v=>(typeof v==='number'||typeof v==='string'&&/^-?\d+(\.\d+)?$/.test(v))&&Number.isFinite(Number(v))?Number(v):null;
+const enumRead=values=>n=>Number.isInteger(n)&&Object.hasOwn(values,n)?{text:values[n],unit:''}:null;
+const measure=(lo,hi,unit,scale=1)=>n=>n!==null&&n>=lo&&n<=hi?{text:new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(n*scale),unit}:null;
+for(const [key,unit,lo,hi] of [['soc.soc','%',0,100],['fuel_left_percent','%',0,100],['mileage.dtedisplay','км',0,65534],['fuel_left_dte','км',0,65534],['temperature','°C',-60,85],...Object.keys(tireLabels).map(k=>[k,'бар',0,10])])def(key,'meter',null,labels[key][0],tireLabels[key]?'Давление в конкретном колесе на момент снимка. Не заменяет штатные предупреждения TPMS.':explanations[key],measure(lo,hi,unit),'0x8001');
+def('ID_DRIVE_TOTAL_MILE_VALUE','property',[0],'Общий пробег',explanations.ID_DRIVE_TOTAL_MILE_VALUE,n=>Number.isInteger(n)?measure(0,4294967293,'км',0.1)(n):null);
+def('ENV_OUTSIDE_TEMPERATURE','property',[0],'Наружная температура',explanations.ENV_OUTSIDE_TEMPERATURE,measure(-60,85,'°C'));
+def('ID_DRIVE_REEV_TOTAL_MILE_VALUE','property',[0],'Пробег на электро и с ДВС',explanations.ID_DRIVE_REEV_TOTAL_MILE_VALUE,(_,s)=>{
+ const a=s.value,total=s.odometerRaw;
+ if(!Array.isArray(a)||a.length!==2||!a.every(x=>Number.isInteger(x)&&x>=0&&x<4294967294))return null;
+ if(!Number.isInteger(total)||total<0||total>=4294967294||Math.abs(a[0]+a[1]-total)>10||(total>0&&a[0]+a[1]===0))return null;
+ const miles=a.map(x=>x/10),format=x=>x.toLocaleString('ru-RU');
+ return {miles,text:'Электро '+format(miles[1])+' км · ДВС '+format(miles[0])+' км',unit:''};
+});
+const ready=enumRead({0:'Не готов к движению',1:'Готов к движению'});
+const readyHelp='READY показывает, готова ли силовая установка к движению. Автомобиль может стоять в P и быть готовым к движению.';
+def('ID_DRIVE_READY_STATUS','property',[0],'Готовность к движению',readyHelp,ready);
+def('led.ready','meter',null,'Готовность к движению',readyHelp,ready,'0x8002');
+// Keep the selected source intact for inspection. Both original values stay in the raw snapshot.
+function mergeReady(signals){
+ const primary=s=>s.source==='property'&&s.key==='ID_DRIVE_READY_STATUS'&&s.area===0;
+ const indicator=s=>s.source==='meter'&&s.key==='led.ready'&&s.topic==='0x8002';
+ const main=signals.find(primary),lamp=signals.find(indicator);
+ if(!main&&!lamp)return signals;
+ const valid=s=>s?.status==='ok'&&ready(num(s.value))!==null;
+ const selected=valid(main)?main:valid(lamp)?lamp:main||lamp;
+ const conflict=valid(main)&&valid(lamp)&&num(main.value)!==num(lamp.value);
+ const merged={...selected,group:'drive',readyReading:true,readyConflict:conflict};
+ return signals.filter(s=>s===selected||(!primary(s)&&!indicator(s))).map(s=>s===selected?merged:s);
+}
+def('ID_SEAT_PERSON_DETECTION','property',[1,4,16,64],'Занятость кресла',
+ 'Датчик определяет нагрузку на кресло в момент снимка. Он может среагировать на вещи. По этому показанию нельзя определить, пристёгнут ли человек.',
+ enumRead({0:'Занято',1:'Свободно'}));
+def('led.front_seatbelt','meter',null,'Предупреждение о передних ремнях',
+ 'Общий индикатор переднего ряда на приборной панели. Не указывает, к какому именно креслу относится предупреждение.',
+ enumRead({0:'Индикатор погашен',1:'Индикатор горит'}),'0x801a');
+def('led.psg_seat_belt_sts','meter',null,'Индикатор ремня переднего пассажира',
+ 'Штатная система реагирует на ненулевой код этого индикатора. По нулю нельзя отличить свободное кресло от пристёгнутого пассажира.',null,'0x8002');
+def('led.rear_seatbelt','meter',null,'Индикатор ремней заднего ряда',
+ 'Один из сигналов напоминания о ремнях заднего ряда. Для вывода предупреждения штатный экран дополнительно проверяет мигание индикатора. Отдельные ремни здесь не различаются.',null,'0x801a');
+def('led.airbag','meter',null,'Индикатор подушек безопасности',
+ 'Сигнал контрольной лампы на приборной панели. По одному коду нельзя оценить исправность подушек безопасности.',null,'0x801a');
+def('ID_DRIVE_AUTO_HOLD_STATE','property',[0],'Auto Hold',
+ 'Настройка автоматического удержания автомобиля после остановки. Показывает, включена ли функция.',(_,s)=>{
+ const a=s.value;
+ if(!Array.isArray(a)||a.length!==3||a[0]!==1||![0,1].includes(a[1]))return null;
+ return {text:a[1]===1?'Включён':'Выключен',unit:''};
+});
+def('ID_ESC_SWITCH','property',[0],'Система стабилизации ESP',
+ 'Настройка системы, которая помогает сохранять устойчивость автомобиля.',enumRead({0:'Выключена',1:'Включена'}));
+def('ID_DRIVE_TCS_FAIR_REASON','property',[0],'Предупреждение ESP и TCS',
+ 'Сообщение о неисправности системы стабилизации или противобуксовочной системы на момент снимка.',
+ enumRead({0:'Нет сообщения о неисправности',1:'Есть сообщение о неисправности'}));
+def('led.absfail','meter',null,'Индикатор неисправности ABS',
+ 'Контрольная лампа антиблокировочной системы. По нулевому коду нельзя подтвердить исправность ABS.',null,'0x801a');
+def('led.brksyserr','meter',null,'Индикатор неисправности тормозной системы',
+ 'Предупреждение на приборной панели. По нулевому коду нельзя подтвердить исправность тормозов.',null,'0x8002');
+def('ID_EV_CHARGE_PORT_OPEN','property',[0],'Крышка зарядного порта',
+ explanations.ID_EV_CHARGE_PORT_OPEN,enumRead({1:'Открыта',2:'Закрыта'}));
+// Names inferred from the instrument cluster keys. A nonzero value is a reason to check the cluster.
+const clusterLamps=[
+ ['led.oilpressure','Давление масла','Индикатор давления масла в двигателе. Само давление в этом поле не передаётся.'],
+ ['led.mil','Двигатель · Check Engine','Контрольный индикатор двигателя. Причину предупреждения по нему определить нельзя.'],
+ ['led.coolant','Система охлаждения','Общий индикатор охлаждения. Какой именно контур он отслеживает, пока неизвестно.'],
+ ['led.emscoolant','Охлаждение ДВС','Предположительно относится к охлаждению двигателя. Температуру жидкости этот сигнал не показывает.'],
+ ['led.powertrain','Силовая установка','Общий индикатор силовой установки. Конкретный узел в этом поле не указан.'],
+ ['led.pwrlim','Ограничение мощности','Индикатор ограничения доступной мощности. Величина ограничения неизвестна.'],
+ ['led.epsfailr','Усилитель руля · красный','Предположительно красный индикатор электроусилителя руля.'],
+ ['led.epsfaily','Усилитель руля · жёлтый','Предположительно жёлтый индикатор электроусилителя руля.'],
+ ['led.syserrr','Системное предупреждение · красное','Предположительно красный общий индикатор. Уточните сообщение на приборной панели.'],
+ ['led.syserry','Системное предупреждение · жёлтое','Предположительно жёлтый общий индикатор. Уточните сообщение на приборной панели.']
+];
+for(const [pressureKey,position] of Object.entries(tireLabels)){
+ const key=pressureKey.replace(/\.p$/,'.w');
+ clusterLamps.push([key,position+' колесо · TPMS',
+  'Индикатор предупреждения по давлению в этом колесе. Шкала кодов приборной панели пока неизвестна. Давление в барах показано отдельно.','0x8001']);
+}
+clusterLamps.push(
+ ['led.ipuerr','Индикатор IPU','Сигнал приборной панели. Назначение блока IPU и значения кодов для этой комплектации пока неизвестны.'],
+ ['led.tpms','Контроль давления в шинах · TPMS','Общий индикатор системы контроля шин. По нему нельзя определить, к какому колесу относится сообщение.'],
+ ['led.epbfail','Неисправность стояночного тормоза · EPB','Предупреждение электрического стояночного тормоза. Включение самого тормоза отображается отдельно.','0x801a'],
+ ['led.fcolloff','Отключение предупреждения о столкновении','Индикатор отключения предупреждения о фронтальном столкновении. Точное значение кода нужно сверить с приборной панелью.']
+);
+const lampKeys=new Set(clusterLamps.map(([key])=>key));
+for(const [key,label,help,topic='0x8002'] of clusterLamps)def(key,'meter',null,label,help,null,topic);
+function lampRows(signals){
+ return clusterLamps.map(([key])=>{
+  const sample=signals.find(s=>s.source==='meter'&&s.topic===definitions[key].topic&&s.key===key);
+  return {key,...describe(sample||{key,status:'unavailable'})};
+ });
+}
+def('led.bat12err','meter',null,'Предупреждение об аккумуляторе 12 В',
+ 'Индикатор низковольтного аккумулятора на приборной панели. По коду 0 нельзя оценить его заряд или исправность.',null,'0x8002');
+def('led.pwrbaterr','meter',null,'Предупреждение о тяговой батарее',
+ 'Индикатор высоковольтной батареи на приборной панели. По коду 0 нельзя оценить её ёмкость или исправность.',null,'0x8002');
+def('led.epb','meter',null,'Стояночный тормоз','Состояние индикатора электрического стояночного тормоза на приборной панели в момент замера.',enumRead({0:'Индикатор погашен',1:'Индикатор горит'}),'0x801a');
+// DriveModel.getVehSpd -> speedValue. Replicate the stock float conversion and validity range.
+def('ID_DRIVE_SPEED_VALUE','property',[0],'Скорость автомобиля',
+ 'Скорость в момент опроса по данным автомобиля. Значение округлено до целого километра в час.', n=>{
+  if(n===null || n<0)return null;
+  const step=Math.fround(0.05625);
+  const code=Math.round(Math.fround(Math.fround(n)/step));
+  if(code>8190)return null;
+  return {text:String(Math.round(Math.fround(code*step))),unit:'км/ч'};
+});
+def('ID_OTHER_FMHCFG_STATUS','property',[0],'Проводи меня домой',
+ 'Когда функция включена, фары освещают путь после выхода из автомобиля. Длительность задаётся отдельно.',
+ enumRead({0:'Выключено',1:'Включено'}));
+def('ID_OTHER_FMHCFG_TIME_VALUE','property',[0],'Проводи меня домой · таймер',
+ 'Сохранённая длительность подсветки. Таймер действует при включённой функции «Проводи меня домой».',
+ enumRead({0:'10 с',1:'15 с',2:'30 с',3:'60 с'}));
+def('ID_DRIVE_HDC_FUNC_STATE','property',[0],'Помощь при спуске',
+ 'Штатный экран показывает, включена ли помощь при спуске. Система помогает поддерживать скорость на крутом уклоне.',
+ enumRead({0:'Выключена',1:'Включена',2:'Включена',3:'Неактивна'}));
+def('ID_DOOR_CHILD_LOCK_STATUS','property',[16],'Детские замки задних дверей',
+ explanations.ID_DOOR_CHILD_LOCK_STATUS,(_,s)=>{
+  const a=s.value;
+  if(!Array.isArray(a)||a.length!==4||![1,2].includes(a[2])||![1,2].includes(a[3]))return null;
+  if(a[2]===a[3])return {text:a[2]===2?'Включены с обеих сторон':'Оба выключены',unit:''};
+  return {text:a[2]===2?'Включён слева':'Включён справа',unit:''};
+});
+// DriveVpTopFragment maps 3..103 to slider positions, plus three preset codes.
+def('ID_ENERGY_RECYCLER_PERCENT_VALUE','property',[0],'Уровень рекуперации',
+ 'Положение регулятора замедления при отпускании педали газа. 0 % соответствует минимуму, 100 % — максимуму. Сколько энергии вернулось в батарею, по этой настройке определить нельзя.',
+ n=>{
+  if(!Number.isInteger(n))return null;
+  const position=n>=3&&n<=103?n-3:({104:0,1:50,2:100})[n];
+  return position===undefined?null:measure(0,100,'%')(position);
+ });
+def('ID_DRIVE_BRAKING_MODE','property',[0],'Режим торможения',
+ 'Выбранная настройка отклика тормозов. Смягчение остановки CST настраивается отдельно.',
+ enumRead({1:'Стандарт',2:'Спорт'}));
+def('ID_DRAG_MODE_ACTIVATE_STATUS','property',[0],'Режим буксировки',
+ 'Состояние режима буксировки по штатному экрану шасси. Подключение прицепа по этому сигналу определить нельзя.',
+ enumRead({1:'Выключен',2:'Включён'}));
+// The first entry is the service setting. The stalk has its own entry.
+const firstCode=(a,length,read)=>Array.isArray(a)&&a.length===length?read(a[0]):null;
+def('ID_WIPER_HARD_REPAIR_STATUS','property',[0],'Сервисное положение передних дворников',
+ 'Режим для обслуживания и замены щёток. Обычная работа дворников здесь не отображается.',
+ (_,s)=>firstCode(s.value,8,enumRead({0:'Выключено',1:'Включено'})));
+Object.assign(labels,{
+ ID_TRAIL_MODE:['Переключатель буксировки',''],
+ ID_DOOR_KEY_SET_STATUS:['Настройки ключа и замков',''],
+ ID_ENERGY_PTLAMP_STATUS:['Зарядка и индикаторы силовой установки','']
+});
+Object.assign(explanations,{
+ ID_TRAIL_MODE:'Сигнал переключателя. Фактический режим показан отдельно в разделе движения.',
+ ID_DOOR_KEY_SET_STATUS:'Пакет настроек ключа и замков. Три переключателя показаны отдельно в разделе кузова. Остальные поля пакета доступны для диагностики.',
+ ID_ENERGY_PTLAMP_STATUS:'Исходный пакет приборной панели. Из него отдельно выведен статус зарядки.'
+});
+const windowLocks={
+ 0:'Передний левый стеклоподъёмник · признак блокировки',
+ 65536:'Движение люка',
+ 64:'Блокировка стекла · передний пассажир',
+ 256:'Блокировка стекла · сзади слева',
+ 1024:'Блокировка стекла · сзади справа'
+};
+const lockRead=enumRead({0:'Выключена',1:'Включена'});
+def('ID_WINDOW_LOCK_STATUS','property',[0,64,256,1024],'Блокировка стеклоподъёмников',
+ explanations.ID_WINDOW_LOCK_STATUS,(n,s)=>s.area===0
+  ?firstCode(s.value,4,enumRead({0:'Блокировка не отмечена',1:'Блокировка отмечена'})):lockRead(n));
+def('ID_OTHER_WIRELESS_CHARGE_FEED_BACK','property',[1],'Зарядка телефона на площадке',
+ 'Состояние передней беспроводной площадки в момент опроса. Разрешение зарядки задаётся отдельной настройкой.',
+ enumRead({1:'Зарядка не идёт',2:'Идёт зарядка'}));
+def('ID_DRIVE_CST_MODE_SWITCH','property',[0],'Комфортное торможение CST',
+ 'Функция смягчает остановку автомобиля. Здесь показано состояние переключателя CST на штатном экране.',
+ enumRead({0:'Выключено',1:'Включено',2:'Включено',3:'Недоступно'}));
+def('ID_LIGHT_POSNLI_STATUS','property',[0],'Габаритные огни',
+ 'Автомобиль передаёт состояние четырёх каналов габаритного освещения. Число показывает, сколько каналов включено.',(_,s)=>{
+  const a=s.value;
+  if(!Array.isArray(a)||a.length!==4||!a.every(v=>v===0||v===1))return null;
+  const count=a.filter(v=>v===1).length;
+  if(count===0)return {text:'Все выключены',unit:''};
+  if(count===4)return {text:'Все включены',unit:''};
+  return {text:'Включено каналов '+count+' из 4',unit:''};
+});
+const gearRead=enumRead({1:'P · Парковка',2:'R · Задний ход',4:'D · Движение вперёд'});
+def('ID_DRIVE_GEAR_VALUE','property',[0],'Положение коробки передач','Режим селектора в момент замера. В D машина может стоять на месте.',(_,s)=>{
+ const a=s.value;
+ return Array.isArray(a)&&a.length===2&&a[1]===0?gearRead(a[0]):null;
+});
+def('gear.gear','meter',null,'Передача на приборной панели','Положение селектора по данным приборной панели. Этот сигнал можно сопоставить с показанием коробки передач.',gearRead,'0x8001');
+def('ID_LIGHT_FRONT_LIGHT_SWITCH','property',[0],'Переключатель наружного света','В режиме «Авто» машина сама выбирает, когда включать фары. Фактическое состояние ближнего света показано отдельно.',enumRead({0:'Выключено',1:'Габаритные огни',2:'Ближний свет',3:'Авто'}));
+for(const [side,name] of [['LEFT','Левый'],['RIGHT','Правый']]){
+ def('ID_LIGHT_DAY_RUNNING_'+side+'_STATUS','property',[0],name+' дневной ходовой огонь','Состояние дневного ходового огня с этой стороны автомобиля. Положение переключателя света определяется отдельно.',enumRead({0:'Выключен',1:'Включён'}));
+}
+// Only unanimous, complete binary frames. No assumed lamp ordering or bulb health.
+for(const [key,len,name,help] of [
+ ['ID_LIGHT_LOBEAM_STATUS',2,'Фары ближнего света','Автомобиль сообщает состояние обеих фар. Режим «Авто» сам по себе не означает, что фары включены.'],
+ ['ID_LIGHT_HIBEAM_STATUS',2,'Фары дальнего света','Состояние двух каналов дальнего света. Индикатор приборной панели может обновиться в другой момент.'],
+ ['ID_LIGHT_REVERSE_STATUS',2,'Фонари заднего хода','Состояние фонарей при выборе задней передачи. Автомобиль при этом может стоять.'],
+ ['ID_LIGHT_BREAK_STATUS',3,'Стоп-сигналы','Состояние трёх каналов стоп-сигналов. По ним нельзя определить, нажимает ли водитель педаль тормоза.']
+])def(key,'property',[0],name,help,(_,s)=>{
+ const a=s.value;
+ if(!Array.isArray(a)||a.length!==len||!a.every(v=>v===a[0]))return null;
+ return enumRead({0:'Выключены',1:'Включены'})(a[0]);
+});
+for(const [key,beam] of [['led.lowbeam','ближнего'],['led.highbeam','дальнего']]){
+ def(key,'meter',null,'Индикатор '+beam+' света','Значок '+beam+' света на приборной панели. Состояние фар приходит отдельным сигналом.',enumRead({0:'Погашен',1:'Горит'}),'0x8002');
+}
+def('ID_DOOR_PARKING_LOCK_STATUS','property',[0],'Автоотпирание дверей в P','Настройка автоматического отпирания при парковке. Фактическое положение замков определяется отдельно.',enumRead({0:'Выключено',1:'Включено'}));
+// SDA 1.3.4, IncallAirConditioner. Decode only the documented area and observed UI conventions.
+const switchRead=enumRead({0:'Выключено',1:'Включено'});
+for(const [key,area,name,help] of [
+ ['ID_AC_AUTO_MODE',2,'Автоматический режим климата','В режиме AUTO климат сам регулирует обдув, чтобы поддерживать заданную температуру.'],
+ ['ID_AC_ECO_MODE',2,'Экономичный режим климата','Режим ECO ограничивает расход энергии на климат. Он действует отдельно от режима движения.'],
+ ['ID_AC_MAX_HOT_MODE',0,'Максимальный обогрев салона','Режим быстрого прогрева салона. Обычное отопление может работать и при выключенном максимальном обогреве.'],
+ ['ID_AC_IONIZER_STATUS',2,'Ионизация воздуха','Настройка ионизатора в салоне. По ней нельзя судить о качестве воздуха или наличии датчика загрязнения.'],
+ ['ID_AC_AUTO_AIR_CLEAN_STATUS',2,'Автоматическая очистка воздуха','Разрешено ли климатической системе самой включать очистку воздуха. Текущая работа очистителя определяется отдельно.'],
+ ['ID_AC_AUTO_DRY',0,'Автоматическая просушка кондиционера','Настройка просушки климатической системы для удаления остаточной влаги. Она не показывает, идёт ли просушка сейчас.'],
+ ['ID_AC_AUTO_DEFROST_SWITCH',2,'Автоматическое устранение запотевания','Разрешено ли климату автоматически убирать запотевание стекла. Текущий обдув лобового стекла показан отдельно.']
+])def(key,'property',[area],name,help,switchRead);
+def('ID_AC_CIRCLE_MODE','property',[0],'Забор воздуха','При рециркуляции система повторно использует воздух салона. При наружном заборе воздух поступает с улицы.',enumRead({0:'Рециркуляция',1:'С улицы',2:'Рециркуляция',3:'С улицы'}));
+// The same numeric property drives two distinct climate buttons, depending on its area.
+def('ID_MIRROR_DEFROSTER_STATUS','property',[2,32],'Устранение запотевания стёкол','Режим устранения запотевания в штатной панели климата.',switchRead);
+// SDA 1.3.4 CarBodyHardwareModel normalizes 0/1/2/3 to 1/2/2/3 before SpecialModeHolder.
+def('ID_OTHER_BDW_FCT_SWITCH','property',[0],'Просушка и очистка тормозных дисков',
+ 'Настройка удаления влаги и ржавчины с дисков. Она не показывает, идёт ли очистка сейчас.',
+ enumRead({0:'Выключена',1:'Включена',2:'Включена',3:'Недоступна'}));
+def('ID_DOOR_FRT_GATE_PHYSICS_STATUS','property',[0],'Капот',
+ 'Положение капота по штатному индикатору.',enumRead({1:'Открыт',2:'Закрыт'}));
+def('ID_DOOR_TAIL_GATE_LOCK_STATUS','property',[0],'Блокировка багажника',
+ 'Состояние переключателя блокировки в штатных настройках. Положение самой крышки показано отдельно.',
+ enumRead({0:'Выключена',1:'Включена'}));
+// DoorModel checks 1..101 and subtracts one. Keep the discrete trunk indicator independent.
+def('ID_DOOR_POS_VALUE','property',[536870912],'Степень открытия багажника',
+ 'Положение крышки по шкале привода от 0 % до 100 %. На главной используется отдельный индикатор открытия.',
+ n=>Number.isInteger(n)&&n>=1&&n<=101?measure(0,100,'%')(n-1):null);
+// Generic descriptions only. A deployment may supply its own supplementary catalogue.
+const warningTexts={
+ 0:'Нет активного сообщения',2001:'Низкий заряд тяговой батареи',
+ 2087:'Критически малый запас хода',2513:'Ключ не обнаружен',
+ 2515:'Подключён зарядный кабель',2614:'Подключено внешнее питание',
+ 3549:'Для внешнего питания недостаточно заряда',3819:'Мощность внешнего питания ограничена',
+ 3820:'Внешнее питание недоступно во время быстрой зарядки',3821:'Для внешнего питания переведи селектор в P',
+ 3822:'Ошибка системы внешнего питания',3823:'Ошибка подключения внешнего питания AC',
+ 3824:'Проверь заземление зарядной станции',3825:'Ошибка зарядной станции',
+ 3888:'Нестабильное напряжение снижает скорость зарядки',3889:'Мощность станции ограничивает скорость зарядки'
+};
+def('warn.warningidx','meter',null,'Сообщение приборной панели',
+ 'Номер текстового сообщения в момент снимка. По нему нельзя судить обо всех неисправностях автомобиля.',
+ enumRead(warningTexts),'0x8001');
+def('ID_DOOR_TRUNK_STATUS','property',[0],'Положение крышки багажника','Положение крышки по штатному индикатору. Состояние замка определяется отдельно.',enumRead({1:'Открыт',2:'Закрыт'}));
+def('ID_WINDOW_POSITION','property',Object.keys(windows).map(Number),'Положение окна',explanations.ID_WINDOW_POSITION,(n,s)=>{if(!Number.isInteger(n)||n<1||n>101)return null;const p=(s.area===65536?(n>=95?101:n<=5?1:n):n)-1;return {text:p===0?'Закрыто':p===100?'Полностью открыто':'Открыто на '+p+'%',unit:'',percent:p};});
+def('ID_DOOR_OPEN_STATUS','property',Object.keys(doors).map(Number),'Положение двери',explanations.ID_DOOR_OPEN_STATUS,enumRead({1:'Открыта',2:'Закрыта'}));
+for(const [key,area,title] of [['ID_AC_ON_SWITCH',1,'Кондиционер A/C'],['ID_AC_TEMP_REGION_SYNC_MODE',0,'Синхронизация температуры'],['ID_AC_MAX_REFRIGERATION_MODE',0,'Максимальное охлаждение'],['ID_LIGHT_REAR_FOG_SWITCH',0,'Задний противотуманный свет']])def(key,'property',[area],title,explanations[key],enumRead({0:'Выключено',1:'Включено'}));
+def('ID_OTHER_WIRELS_CHARGE_STATUS','property',[1],'Беспроводная зарядка телефона',explanations.ID_OTHER_WIRELS_CHARGE_STATUS,enumRead({1:'Выключена',2:'Включена'}));
+def('ID_AC_TMP_VALUE','property',[1,4],'Заданная температура',explanations.ID_AC_TMP_VALUE,n=>!Number.isInteger(n)||n<0||n>30?null:n===0||n===30?{text:n===0?'Минимум':'Максимум',unit:''}:measure(18,32,'°C')(18+(n-1)*0.5));
+def('ID_AC_FAN_SPEED_VALUE','property',[1],'Вентилятор спереди',explanations.ID_AC_FAN_SPEED_VALUE,n=>Number.isInteger(n)&&n>=0&&n<=9?{text:n===0?'Выключен':n+' из 9',unit:''}:null);
+// Ventilation settings measured on both rows of A06 SDA 1.3.4.
+const ventLevels={0:0,75:1,85:2,90:3};
+for(const [key,kind]of [['ID_SEAT_HEAT_LEVEL_VALUE','Подогрев'],['ID_SEAT_WIND_LEVEL_VALUE','Вентиляция']])def(key,'property',[1,4,16,64],kind+' сиденья','Выбранная интенсивность. Одно деление — слабая, два — средняя, три — максимальная.',n=>{
+ if(!Number.isInteger(n)||n<0||n>100)return null;
+ const heat=key==='ID_SEAT_HEAT_LEVEL_VALUE';
+ let level;
+ if(heat){
+  if(n>0&&n<5)return null;
+  level=n===0?0:n<=35?1:n<=70?2:3;
+ }else{
+  level=ventLevels[n];
+  if(level===undefined)return null;
+
+ }
+ return {level,text:(heat?['Выключен','Слабый','Средний','Максимальный']:['Выключена','Слабая','Средняя','Максимальная'])[level],unit:''};
+});
+def('ID_SEAT_MASSAGE_SWITCH','property',[1,4,16,64],'Массаж сиденья','Показывает, включён ли массаж на этом кресле.',(_,s)=>{
+ const v=Array.isArray(s.value)?s.value[15]:null;
+ return v===1||v===2?{level:v-1,text:v===2?'Включён':'Выключен',unit:''}:null;
+});
+const reevKey='ID_ENERGY_REEV_OPER_STATUS';
+const energyModes=enumRead({1:'Интеллектуальный',2:'Приоритет электротяги',3:'Гибридный'});
+def('ID_ENERGY_MANAGER_MODE','property',[0],'Режим управления энергией',
+ 'Выбранная стратегия использования батареи и бензина. В гибридном режиме двигатель может останавливаться.',
+ (_,s)=>Array.isArray(s.value)&&s.value.length===12?energyModes(s.value[3]):null);
+def('ID_DRIVE_ACC_MODE','property',[0],'Настройка разгона',
+ 'Выбранный отклик автомобиля на нажатие педали акселератора.',enumRead({3:'Комфорт',1:'Стандарт',2:'Спорт'}));
+def('ID_DRIVE_ENGINE_MODE_FEEDBACK_STATUS','property',[0],'Специальный режим ДВС',
+ 'Положение переключателя специального режима двигателя. Фактическую работу ДВС по нему определить нельзя.',
+ enumRead({1:'Включён',2:'Выключен'}));
+def('super_eco','meter',null,'Индикатор Super ECO',
+ 'Сигнал экономичного режима на приборной панели.',null,'0x8001');
+function reevPacket(a){
+ return Array.isArray(a)&&a.length===20&&a.some(x=>Number.isInteger(x)&&x>0);
+}
+def(reevKey,'property',[0],'Суммарный запас хода по данным автомобиля',
+ 'Общий запас хода из блока гибридной установки. На главной складываются два показания приборной панели, поэтому возможна разница в 1 км.',
+ (_,s)=>{
+  const a=s.value;
+  if(!reevPacket(a)||![1,2,6].every(i=>Number.isInteger(a[i])&&a[i]>=0&&a[i]<=2046)||a[1]+a[2]!==a[6])return null;
+  return {...measure(0,2046,'км')(a[6]),km:a[6]};
+ });
+// CarLockVM reads slots 1 and 10 after CarServiceUtil inserts a zero at slot 4.
+// The unmodified 19-element Android property therefore uses slots 1 and 9.
+const keySettings='ID_DOOR_KEY_SET_STATUS';
+const components=[
+ [keySettings,1,'key_near','Автоматика замков при приближении','Настройка реакции замков на приближение ключа. Показывает положение переключателя. По нему нельзя определить, заперты ли сейчас двери.'],
+ [keySettings,1,'key_leave','Запирание при уходе','Автомобиль может автоматически запирать двери, когда вы уходите с ключом. Здесь показано, включена ли эта функция.'],
+ [keySettings,9,'trunk_independent','Исключать багажник при запирании','Штатная настройка раздельного управления багажником и замками дверей. По ней нельзя судить, открыта ли крышка или заперт ли багажник сейчас.'],
+ [reevKey,3,'fuel_liters','Остаток бензина в литрах','Оценка из блока гибридной установки. Используй как приблизительное значение.'],
+ [reevKey,0,'fuel_used','Накопленный расход бензина','Счётчик из блока гибридной установки. Момент начала отсчёта неизвестен. Расход за текущую поездку показан отдельно.'],
+ ['ID_ENERGY_VEHICLE_FUEL_STATUS',12,'fuel_trip','Расход топлива за поездку','Средний расход топлива текущей поездки по расчёту автомобиля, в литрах на 100 км. Это не мгновенный расход и не среднее за последние 10 км. Обновляется во время движения; границы поездки задаёт автомобиль.'],
+ ['ID_ENERGY_VEHICLE_CNSE_STATUS',12,'electric_trip','Расход электроэнергии за поездку','Средний электрический расход текущей поездки по расчёту автомобиля, в кВт⋅ч на 100 км. Отрицательные значения допустимы штатной шкалой; это не расход из розетки. Границы поездки задаёт автомобиль.'],
+ ['ID_ENERGY_PTLAMP_STATUS',24,'charging_display','Статус зарядки на штатном экране','Отдельное состояние, которое штатный экран использует для зарядки. Оно отличается от подключения кабеля. Нулевой код не доказывает отсутствие кабеля.'],
+ ['ID_ENERGY_BCU_STATUS',6,'charge_ac','Зарядный кабель AC','Подключение кабеля переменного тока по данным блока батареи. Кабель может быть подключён, пока автомобиль ждёт начала зарядки.'],
+ ['ID_ENERGY_BCU_STATUS',7,'charge_dc','Зарядный кабель DC','Подключение кабеля постоянного тока по данным блока батареи. Начало передачи энергии определяется по отдельному статусу зарядки.'],
+ ['ID_ENERGY_BCU_STATUS',11,'battery_heat','Подогрев тяговой батареи','Режим подогрева тяговой батареи. Автомобиль передаёт коды от 0 до 5. Значения отдельных режимов пока неизвестны.'],
+];
+for(const [parent,index,key,title,explanation]of components)def('part.'+key,'derived',null,title,explanation,null);
+// Each decoder is bound to the exact source array and index; unrelated derived fields cannot match.
+function partRead(parent,index,reader){return (n,s)=>s.origin?.key===parent&&s.origin.area===0&&s.origin.index===index?reader(n):null;}
+definitions['part.key_near'].read=partRead(keySettings,1,enumRead({0:'Выключена',1:'Выключена',2:'Включена',3:'Включена'}));
+definitions['part.key_leave'].read=partRead(keySettings,1,enumRead({0:'Выключено',1:'Включено',2:'Выключено',3:'Включено'}));
+definitions['part.trunk_independent'].read=partRead(keySettings,9,enumRead({0:'Выключено',1:'Включено'}));
+definitions['part.fuel_liters'].read=partRead(reevKey,3,n=>Number.isInteger(n)&&n>=0&&n<=60?{text:'≈ '+n,unit:'л',liters:n}:null);
+definitions['part.fuel_used'].read=partRead(reevKey,0,n=>Number.isSafeInteger(n)&&n>=0&&n<4294967294&&![65535,16777215,2147483647].includes(n)?{text:new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1}).format(n/10),unit:'л'}:null);
+definitions['part.fuel_trip'].read=partRead('ID_ENERGY_VEHICLE_FUEL_STATUS',12,n=>Number.isInteger(n)?measure(0,500,'л/100 км',0.1)(n):null);
+definitions['part.electric_trip'].read=partRead('ID_ENERGY_VEHICLE_CNSE_STATUS',12,n=>Number.isInteger(n)&&n>=0&&n<=1000?measure(-50,50,'кВт⋅ч/100 км')(n/10-50):null);
+// SystemUI's initial AC read and its callback disagree on code 4. Decode only shared codes.
+function cableRead(codes){
+ return n=>n===0?{text:'Не обнаружен',unit:'',connected:false}
+  :codes.includes(n)?{text:'Подключён',unit:'',connected:true}:null;
+}
+definitions['part.charge_ac'].read=partRead('ID_ENERGY_BCU_STATUS',6,cableRead([1,2,3]));
+definitions['part.charge_dc'].read=partRead('ID_ENERGY_BCU_STATUS',7,cableRead([1,3,4]));
+definitions['part.charging_display'].read=partRead('ID_ENERGY_PTLAMP_STATUS',24,enumRead({0:'Нет активного статуса',1:'Разъём подключён',2:'Идёт быстрая зарядка',3:'Идёт медленная зарядка',4:'Разъём подключён',5:'Разъём подключён',7:'Идёт быстрая зарядка',8:'Ожидание зарядки по расписанию'}));
+function glassZone(s){
+ if(s.source!=='property'||s.key!=='ID_MIRROR_DEFROSTER_STATUS')return null;
+ if(s.area===2)return ['Обдув лобового стекла','Режим направленного обдува лобового стекла для устранения запотевания и обмерзания.'];
+ if(s.area===32)return ['Обогрев заднего стекла','Состояние кнопки обогрева заднего стекла. По этому сигналу нельзя отдельно определить, греются ли зеркала.'];
+ return null;
+}
+function title(s){
+ if(s.source==='property'&&s.key==='ID_WINDOW_LOCK_STATUS'&&Object.hasOwn(windowLocks,s.area))return windowLocks[s.area];
+ if(s.key==='ID_WINDOW_POSITION'&&s.source==='property'&&windows[s.area])return windows[s.area];if(s.key==='ID_DOOR_OPEN_STATUS'&&s.source==='property'&&doors[s.area])return doors[s.area];let t=definitions[s.key]?.title||labels[s.key]?.[0]||'Сигнал без подтверждённого названия';if(['ID_SEAT_PERSON_DETECTION','ID_SEAT_HEAT_LEVEL_VALUE','ID_SEAT_WIND_LEVEL_VALUE','ID_SEAT_MASSAGE_SWITCH'].includes(s.key))t+=' · '+({1:'водитель',4:'пассажир',16:'сзади слева',64:'сзади справа'}[s.area]||'неизвестная зона');if(s.key==='ID_AC_TMP_VALUE')t+=' · '+({1:'водитель',4:'пассажир'}[s.area]||'неизвестная зона');return t;}
+function description(s){
+ if(s.key==='ID_WINDOW_LOCK_STATUS'&&s.source==='property'){
+  if(s.area===65536)return 'Сигнал работы привода люка. Код 0 сам по себе не означает, что люк закрыт. Положение люка показано в разделе окон.';
+  if(s.area===0)return 'Штатная система передаёт отдельный признак блокировки для водительского окна. Общая блокировка пассажирских окон учитывает только три других стекла. Открытие окна показано отдельно.';
+ }
+ if(definitions[s.key])return definitions[s.key].explanation;if(explanations[s.key])return explanations[s.key];if(/^tpms.*\.t$/.test(s.key))return 'Поле температуры шины. Нулевые значения пока не подтверждены как реальные 0 °C.';if(s.key?.startsWith('led.'))return 'Сигнал индикатора приборной панели. Это состояние лампы, а не диагноз узла. Таблица кодов этого индикатора пока не подтверждена.';if(labels[s.key])return 'Назначение поля указано по штатному интерфейсу. Таблица кодов и поддержка этого режима на данной машине пока не подтверждены; ноль не означает автоматически «выключено».';return 'Назначение этого сигнала ещё не установлено. Числа могут быть служебными кодами или составным пакетом; использовать их как измерение нельзя.';}
+function describe(s){const glass=glassZone(s);const base={title:glass?.[0]||title(s),explanation:glass?.[1]||description(s),group:glass?'climate':s.source==='meter'&&s.topic==='0x8002'&&['led.lowbeam','led.highbeam'].includes(s.key)?'lights':groups[s.group]?s.group:'other',text:'Значение не расшифровано',unit:'',known:false,quality:'unknown',reason:'Исходное значение доступно в подробностях.'};
+ if(s.status!=='ok')return {...base,text:'Нет данных',quality:'unavailable',reason:'Источник не передал доступное значение'};
+ const d=definitions[s.key],n=num(s.value);if([-200,-252,-255].includes(n)||(Array.isArray(s.value)&&s.value.length>0&&s.value.every(x=>[-200,-252,-255].includes(x))))return {...base,text:'Нет данных',quality:'unavailable',reason:'Источник вернул служебный код недоступности'};
+ if(s.readyConflict&&s.readyReading)return {...base,text:'Показания расходятся',quality:'conflict',reason:'Сигнал силовой установки и индикатор READY дают разные ответы.'};
+ if(isSourcePacket(s))return {...base,text:'Исходный пакет',quality:'packet',reason:s.key===keySettings?'Настройки замков показаны в разделе кузова.':'Отдельные показания выведены в разделе энергии.'};
+ if(s.key==='part.battery_heat'&&s.source==='derived'&&s.origin?.key==='ID_ENERGY_BCU_STATUS'&&s.origin.area===0&&s.origin.index===11){
+  if(!Number.isInteger(n)||n<0||n>5)return {...base,text:'Нет данных',quality:'unavailable',reason:'Код вне шкалы подогрева батареи'};
+  return {...base,text:'Код режима '+n,reason:'По этому коду нельзя определить, включён ли подогрев.'};
+ }
+ if(lampKeys.has(s.key)&&s.source==='meter'&&s.topic===d.topic){
+  if(!Number.isSafeInteger(n)||n<0||n>=255)
+   return {...base,text:'Нет данных',quality:'unavailable',reason:'Неподдерживаемый код индикатора'};
+  return {...base,text:'Код '+n,lampCode:n,reason:'Для этого индикатора показан код приборной панели.'};
+ }
+ if(!d||d.source!==s.source||d.areas&&!d.areas.includes(s.area)||d.topic&&d.topic!==s.topic||!d.read)return base;
+ if(s.key==='warn.warningidx'&&Number.isSafeInteger(n)&&n>0&&!Object.hasOwn(warningTexts,n))
+  return {...base,text:'Сообщение № '+n,reason:'Этого номера нет в справочнике.'};
+ const value=d.read(n,s);return value?{...base,...value,known:true,quality:'decoded',reason:''}:{...base,text:'Неизвестное состояние',quality:'invalid',reason:'Код не входит в подтверждённую шкалу'};
+}
+// Older snapshots still contain these fields. Keep the raw records intact.
+const omittedMeterFields=new Map([
+ ['0x8003',new Set(["color.lf","color.lr","color.rf","color.rr","color.hood","color.trunk","door.lf","door.lr","door.rf","door.rr","door.hood","door.trunk","door.trunkGlass","door.tailgate_ntf","door.config","door.charge_port_cover"])],
+ ['0x8004',new Set(["display_num","enable","level","err"])],
+ ['0x800d',new Set(["item_0","item_1","item_2","item_3","item_4","item_5","item_6","item_7","item_8","item_9","item_10","item_11","item_12","item_13"])],
+ ['0x8001',new Set(["tpmsfl.t", "tpmsfr.t", "tpmsrl.t", "tpmsrr.t", "VMCActrDisLeftSec", "ads_nidoutdis", "c2_timeout_sts", "key_untected_pop", "limitspeed", "FunSafe_Led_NID", "FunSafe_Led_ACC", "FunSafe_Led_IACC", "pwrmode", "drvmode", "veh_pwr_cnse", "condition"])],
+ ['0x8002',new Set(["led.self_check_sts", "led.front_seatbelt_flash_sts", "led.rear_seatbelt_flash_sts", "led.abs_flash_sts", "led.epbfail_flash_sts", "led.hdcg_flash_sts", "led.esp_flash_sts", "led.airbag_flash_sts", "led.epbfun_flash_sts", "led.autoholdg", "led.espoff",
+  "led.chrgcont", "led.charge", "led.discharge", "led.batheat", "led.fcoll", "led.hdcy"])],
+ ['0x8009',new Set(["AD_ACCMode", "AD_IACCHWAMode", "LAS_OverspeedVisualWarning", "LAS_TSRHostSpdLimit", "ADS_SpdLimitedStatus", "LCDAR_BSD_LCAAlert", "LCDAR_Left_BSD_LCAAlert", "ACC_ADCNotice", "AD_LngTakeOverReq", "AD_LatTakeoverReq", "AD_RunRedLightWarning",
+  "AD_FCWLatentWarning", "AD_FCWActive", "AD_FCTALeftAlert", "AD_FCTARightAlert", "AD_RCTALeftAlert", "AD_RCTARightAlert",
+  "AD_ELKLeftInterventionMode", "AD_ELKRightInterventionMode", "AD_DOWLeftAlert", "AD_DOWRightAlert", "AD_RCWAlert",
+  "AD_SEAleftAlert", "AD_SEARightAlert", "AD_REWAlert", "AD_REBActive",
+  "AD_AEBActive", "AD_FCTBActive", "AD_RCTBActive", "ADS_OAStatus"])],
+ ['0x801a',new Set(["led.seatbelt_status", "led.esp", "led.hdcg"])],
+]);
+const omittedProperties=new Set(['INFO_DRIVER_SEAT','ID_DRIVE_POWER_STATUS','ID_BLICK_EXCT_STATUS','ID_WINDOW_SUN_SHADE_STATUS','ID_WINDOW_SUNSHADE_CONTROL_STATUS','ID_DOOR_BACK_MOT_STATUS','ID_DOOR_MOT_WIN_LOCK_STATUS','ID_OTHER_UNLOAD_QUIT_TIP_STATUS','ID_OTHER_VMC_ACTIVITY_STATUS','ID_OTHER_VMC_FAULT_STATUS','ID_ENERGY_REMAINING_MILEAGE_STATE','ID_ENERGY_EPB_STATUS','ID_DRIVE_BRAKE_STATE','ID_DRIVE_BRAKE_PEDAL_MODE','ID_TRAIL_MODE']);
+function expand(signals,manual=false){
+ // Older versions included a rear wiper even on cars without one.
+ signals=signals.filter(s=>s.source!=='property'||s.key!=='ID_WIPER_REAR_REPAIR_INFO');
+ signals=mergeReady(signals);
+ const primaryWarning=signals.find(s=>s.source==='meter'&&s.topic==='0x8001'&&s.key==='warn.warningidx'&&s.status==='ok');
+ if(!manual)signals=signals.filter(s=>{
+  if(primaryWarning&&s.source==='meter'&&s.topic==='0x8007'&&s.key==='warn.warningidx'&&s.status==='ok'&&s.value===primaryWarning.value)return false;
+  if(s.source==='meter')return !omittedMeterFields.get(s.topic)?.has(s.key);
+  if(s.source==='property'&&s.key==='ID_WINDOW_LOCK_STATUS'&&s.area===65536)return false;
+  return s.source!=='property'||s.area!==0||!omittedProperties.has(s.key);
+ });
+ const odometer=signals.find(s=>s.source==='property'&&s.key==='ID_DRIVE_TOTAL_MILE_VALUE'&&s.area===0&&s.status==='ok');
+ const out=signals.map(s=>s.source==='property'&&s.key==='ID_DRIVE_REEV_TOTAL_MILE_VALUE'&&s.area===0
+  ? {...s,odometerRaw:num(odometer?.value)} : s);
+ for(const [parent,index,key]of components){
+  const s=signals.find(s=>s.source==='property'&&s.key===parent&&s.area===0);
+  if(!s)continue;
+  const a=s.value;
+  let valid=s.status==='ok'&&Array.isArray(a)&&index<a.length;
+  if(valid&&parent===keySettings)valid=a.length===19&&Number.isInteger(a[index]);
+  if(valid&&parent===reevKey){
+   valid=reevPacket(a);
+   if(key==='fuel_liters')valid=valid&&Number.isInteger(a[3])&&Number.isInteger(a[5])&&a[5]>=0&&a[5]<=100&&Math.abs(a[3]-0.6*a[5])<=2;
+  }
+  if(valid&&parent==='ID_ENERGY_BCU_STATUS')valid=a.length>=30;
+  if(valid&&['fuel_trip','electric_trip'].includes(key))valid=a.some(v=>typeof v==='number'&&v>0);
+  out.push({source:'derived',key:'part.'+key,status:valid?'ok':'unavailable',value:Array.isArray(a)?a[index]:null,group:parent===keySettings?'body':'energy',origin:{key:parent,area:0,index}});
+ }
+ return out;
+}
+function seatStates(signals){
+ const zones=[[1,'driver','водителя'],[4,'passenger','пассажира'],[16,'rear_left','сзади слева'],[64,'rear_right','сзади справа']];
+ const modes=[['ID_SEAT_HEAT_LEVEL_VALUE','seat_heat','Подогрев'],['ID_SEAT_WIND_LEVEL_VALUE','seat_vent','Вентиляция'],['ID_SEAT_MASSAGE_SWITCH','seat_massage','Массаж']];
+ return modes.flatMap(([key,prefix,label])=>zones.map(([area,zone,name])=>{
+  const s=signals.find(s=>s.source==='property'&&s.key===key&&s.area===area)||{source:'property',key,area,status:'unavailable'};
+  const d=describe(s);
+  return {key:prefix+'_'+zone,group:'seats',label:label+' '+name,value:d.text,level:d.level,state:d.known?(d.level?'on':'off'):'unknown',explanation:d.explanation};
+ }));
+}
+// Keep parent packets in full diagnostics and in the original snapshot.
+const sourcePackets=new Set(components.map(([key])=>key).filter(key=>key!==reevKey));
+function isSourcePacket(s){
+ return s.source==='property'&&s.area===0&&sourcePackets.has(s.key)&&s.status==='ok'&&Array.isArray(s.value);
+}
+function describeWithWarnings(s,warningBook){
+ const d=describe(s);
+ if(s.key!=='warn.warningidx'||s.source!=='meter'||s.topic!=='0x8001'||s.status!=='ok'||d.known)return d;
+ const code=String(s.value);
+ if(!['string','number'].includes(typeof s.value)||!Object.hasOwn(warningBook,code))return d;
+ return {...d,known:true,quality:'decoded',reason:'',text:warningBook[code],
+  explanation:'Сообщение № '+code+' из справочника мультимедиа. X обозначает подставляемое автомобилем значение. Показано на момент снимка.'};
+}
+root.SignalGuide={describe,describeWithWarnings,expand,groups,seatStates,lampRows,isSourcePacket};
+})(typeof globalThis!=='undefined'?globalThis:this);
+
+</script>
+<!-- SIGNAL_GUIDE_END -->
+<!-- OVERVIEW_START -->
+<style>
+.overview .cards{grid-template-columns:repeat(3,minmax(0,1fr))}
+.overview .card{--accent:var(--mint)}
+.overview .fuel{--accent:var(--blue)}
+.overview .metricHelp summary{list-style:none;font-size:15px;font-weight:600}
+.overview .metricHelp summary span{float:right;color:var(--muted)}
+.overview .number{font-size:38px;letter-spacing:-.04em;font-weight:650;margin:5px 0}
+.overview .unit{font-size:16px;margin-left:6px;letter-spacing:0;font-weight:450}
+.overview .pair{font-size:14px;color:var(--muted)}
+.overview .pair strong{color:var(--accent)}
+.overview .odo strong{color:var(--white)}
+.overview progress{display:block;width:100%;height:10px;border:none;appearance:none;margin:10px 0 0;background:#354051;border-radius:6px;overflow:hidden}
+.overview progress::-webkit-progress-bar{background:#354051}
+.overview progress::-webkit-progress-value{background:var(--accent)}
+.overview progress::-moz-progress-bar{background:var(--accent)}
+.overview .stateGrid,.overview .panel{margin-top:14px}
+.overview .stateDetail .stateDetail{margin-left:12px}
+.overview .stateRow{padding:11px 0;border-top:1px solid var(--line);font-size:14px;list-style:none}
+.overview .stateRow:after{content:'⌄';color:var(--muted)}
+.overview .state{margin-left:auto;text-align:right}
+.overview .statePanel h2:not(:first-child),.overview .bodyPanel h3{margin-top:18px}
+.overview .closed,.overview .on{color:var(--mint)}
+.overview .tires{display:grid;grid-template-columns:1fr 30% 1fr;align-items:center;text-align:center;background:radial-gradient(ellipse,#263442,transparent 72%);margin-top:15px}
+.overview .tires svg{grid-area:1/2/3/3;width:100%;max-height:250px}
+.overview .wheel strong{display:block;font-size:20px}
+.overview .wheelAlert{border-radius:12px;background:#352a20;box-shadow:inset 0 0 0 1px #896438;padding:6px 2px;min-width:0;overflow-wrap:anywhere}
+.overview .wheelAlert small,.overview .wheelAlert span{color:#ffce89}
+.overview .wheelAlert span{display:block;font-size:13px;font-weight:600}
+.overview small{font-size:13px}
+.overview summary{cursor:pointer}
+.overview details p{line-height:1.55;margin:10px 0}
+.overview .climateStrip,.overview .chairs,.overview .rowSelector{display:grid;text-align:center;grid-template-columns:repeat(2,minmax(0,1fr))}
+.overview .climateStrip{grid-template-columns:repeat(3,minmax(0,1fr));padding:8px 0;border-block:1px solid var(--line)}
+.overview .rowSelector{margin:16px auto;background:var(--bg);border-radius:12px;padding:4px}
+.overview .rowSelector button{background:none;color:var(--muted);padding:6px;font-size:13px}
+.overview .rowSelector button[aria-pressed=true]{background:#314155;color:var(--white)}
+.overview .chairs section+section{border-left:1px solid var(--line)}
+.overview .occupancy{margin:4px 0 6px;color:var(--muted);font-size:13px}
+.overview .occupancy summary{display:inline-flex;align-items:center;gap:6px;list-style:none;cursor:pointer;padding:3px 9px;border:1px solid var(--line);border-radius:16px}
+.overview .occupancy summary::before{content:"";width:7px;height:7px;box-sizing:border-box;border:1px solid currentColor;border-radius:50%}
+.overview .occupancy.occupied summary{color:var(--mint);background:var(--bg)}
+.overview .occupancy.occupied summary::before{background:currentColor}
+.overview .occupancy.unknown summary::before{display:none}
+.overview .occupancy p{margin:6px 8px;overflow-wrap:anywhere}
+.overview .cabinFact{padding:4px;overflow-wrap:anywhere;font-size:14px}
+.overview .cabinFact summary{list-style:none}
+.overview .cabinFact summary:hover small{text-decoration:underline}
+.overview .cabinFact strong,.overview .cabinFact small{display:block}
+.overview .cabinFact p{font-size:13px}
+.overview .target strong{font-size:21px}
+.overview .chair{display:block;width:92px;margin:4px auto 8px}
+.overview .heat{--tone:#ffa572}
+.overview .vent{--tone:#7edcff}
+.overview .massage{--tone:#ceb0ff}
+.overview .cabinFact.on{color:var(--tone)}
+.overview .steps{display:flex;gap:3px;max-width:68px;margin:5px auto}
+.overview .steps i{flex:1;height:5px;border-radius:3px;background:#465469}
+.overview .steps .lit{background:var(--tone)}
+.overview .bodyPanel{align-self:start}
+@media(max-width:390px){
+.overview .climateStrip .cabinFact{padding:4px 0;font-size:12px}
+.overview .climateStrip small{font-size:11px}}
+.overview #snapshotFlags{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.overview #snapshotFlags>*{background:var(--panel);border:1px solid var(--line);padding:5px 12px;border-radius:12px;font-size:14px}
+.overview #snapshotFlags .lampBanner{display:flex;align-items:center;gap:5px 16px;flex-wrap:wrap;width:100%;text-align:left;padding:13px 16px;background:#352a20;border-color:#896438;color:#ffce89}
+.overview .lampBanner span{flex:1 1 260px;overflow-wrap:anywhere;font-weight:450;color:#ffe5bf}
+.overview .lampBanner b{margin-left:auto;white-space:nowrap}
+.overview #lampPanel{margin:14px 0 24px}
+.overview .lampHead,.overview .lampItem summary{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.overview .lampHead h2{margin:0}
+.overview .lampCount,.overview .lampItem strong{font-variant-numeric:tabular-nums;font-size:.9em;color:var(--muted);font-weight:500}
+.overview #lampPanel .lampNote{font-size:.9em;line-height:1.5;color:var(--muted);margin:8px 0 14px}
+.overview .lampGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,365px),1fr));gap:0 28px}
+.overview .lampItem{border-top:1px solid var(--line);min-width:0}
+.overview .lampItem summary{min-height:48px;cursor:pointer;list-style:none;padding:9px 0}
+.overview .lampItem summary span{flex:1 1 145px;overflow-wrap:anywhere}
+.overview .lampItem summary:after{content:'＋';color:var(--muted)}
+.overview .lampItem[open] summary:after{content:'−'}
+.overview .lampItem small{display:block;margin:6px 0 14px;color:var(--muted)}
+.overview .lampAlert summary,.overview .lampAlert strong{color:#ffce89;font-weight:650}
+.overview #snapshotFlags .driveSettings{max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+.overview #snapshotFlags .driveSettings summary{cursor:pointer}
+.overview #snapshotFlags .driveSettings p{max-width:58ch;margin:8px 0;line-height:1.45}
+.overview #snapshotFlags .gear{color:var(--white)}
+.overview #snapshotFlags .activeSeat{color:#e0c6ff}
+.overview #snapshotFlags .cool{color:#7edcff}
+.overview .trip{border-top:1px solid var(--line);margin-top:14px;padding-top:10px}
+.overview .trip summary{display:flex;flex-wrap:wrap;gap:3px 10px;justify-content:space-between;align-items:baseline;list-style:none;font-size:14px}
+.overview .trip summary span,.overview .modes summary{color:var(--muted)}
+.overview .trip strong{white-space:nowrap}
+.overview .modes{padding:9px 0 0;font-size:14px}
+.overview .modes .stateRow{margin-top:8px}
+@media(max-width:390px){
+.overview .trip strong{font-size:12px;white-space:normal}}
+</style>
+<script>
+const $=id=>document.getElementById(id), fmt=n=>n==null?'—':new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1}).format(n), date=t=>t?new Date(t*1000).toLocaleString('ru-RU'):'неизвестно';
+function text(tag,value,cls){const e=document.createElement(tag);e.textContent=value;if(cls)e.className=cls;return e;}
+function overviewRows(signals){
+ const rows=SignalGuide.seatStates(signals);
+ function add(key,group,label,field,area,state){
+  const source=area==null?'meter':'property';
+  const s=signals.find(x=>x.source===source&&x.key===field&&(area==null?x.topic==='0x8001':x.area===area));
+  const d=SignalGuide.describe(s||{key:field});
+  rows.push({key,group,label,value:d.known?d.text+(d.unit?' '+d.unit:''):'Нет данных',
+   state:!d.known?'unknown':state?state(Number(s.value),d):'value',explanation:d.explanation});
+ }
+ for(const [area,label] of [[1,'Передняя левая'],[4,'Передняя правая'],[16,'Задняя левая'],[64,'Задняя правая']])
+  add('door_'+area,'doors',label,'ID_DOOR_OPEN_STATUS',area,n=>n===1?'open':'closed');
+ for(const [area,label,tire] of [[16,'Переднее левое','fl'],[64,'Переднее правое','fr'],[256,'Заднее левое','rl'],[1024,'Заднее правое','rr'],[65536,'Люк']]){
+  add('window_'+area,'windows',label,'ID_WINDOW_POSITION',area,(_,d)=>d.percent?'open':'closed');
+  if(tire)add('tpms'+tire+'.p','tires',label,'tpms'+tire+'.p');
+ }
+ add('trunk','trunk','Багажник','ID_DOOR_TRUNK_STATUS',0,n=>n===1?'open':'closed');
+ for(const [area,zone] of [[1,'driver'],[4,'passenger'],[16,'rear_left'],[64,'rear_right']])
+  add('occupancy_'+zone,'seats','Занятость кресла','ID_SEAT_PERSON_DETECTION',area,n=>n===0?'occupied':'free');
+ for(const area of [1,4])add('temperature_'+area,'climate','Задано','ID_AC_TMP_VALUE',area);
+ add('ac','climate','Кондиционер','ID_AC_ON_SWITCH',1,n=>n?'on':'off');
+ add('fan','climate','Вентилятор','ID_AC_FAN_SPEED_VALUE',1);
+ add('outside_temperature','climate','Снаружи','temperature');
+ for(const [key,label] of [['ID_AC_TEMP_REGION_SYNC_MODE','Синхронизация зон'],['ID_AC_MAX_REFRIGERATION_MODE','Максимальное охлаждение']])
+  add(key,'modes',label,key,0,n=>n?'on':'off');
+ return rows;
+}
+
+function renderLampPanel(signals){
+ const panel=$('lampPanel');
+ if(!panel)return;
+ const rows=SignalGuide.lampRows(signals);
+ const count=rows.filter(r=>r.lampCode!==undefined).length;
+ const head=text('div','','lampHead');
+ head.append(text('h2','Индикаторы приборной панели'),text('span','Получено '+count+' из '+rows.length,'lampCount'));
+ const grid=text('div','','lampGrid');
+ for(const row of rows){
+  const item=text('details','',row.lampCode>0?'lampItem lampAlert':'lampItem');
+  const line=text('summary','');
+  line.append(text('span',row.title),text('strong',row.text));
+  item.append(line,text('p',row.explanation),text('small',row.key));
+  grid.append(item);
+ }
+ panel.replaceChildren(head,text('p','Здесь показаны коды индикаторов. По одному коду нельзя определить неисправность. Ориентируйся на предупреждения приборной панели.','lampNote'),grid);
+}
+function renderSnapshot(metrics,signals,openDiagnostics){
+ const expanded=SignalGuide.expand(signals);
+ const read=(key,source='derived')=>SignalGuide.describe(expanded.find(s=>s.key===key&&s.source===source&&(source!=='property'||s.area===0))||{key});
+ const rows=overviewRows(signals);
+ renderEnergy(metrics,read);
+ const strip=$('snapshotFlags')||text('div','');
+ strip.replaceChildren();
+ renderLampPanel(signals);
+ const alerts=SignalGuide.lampRows(signals).filter(r=>r.lampCode>0);
+ if(alerts.length){
+  const button=text('button','','lampBanner');
+  button.type='button';
+  button.append(text('strong','Проверьте приборную панель'),text('span',alerts.map(r=>r.title+' · '+r.text.toLowerCase()).join('  /  ')),text('b','Диагностика ›'));
+  button.onclick=openDiagnostics;
+  strip.append(button);
+ }
+ const energyMode=read('ID_ENERGY_MANAGER_MODE','property');
+ const combined=read('ID_ENERGY_REEV_OPER_STATUS','property');
+ const ranges=[metrics.ev_range_km,metrics.fuel_range_km];
+ const total=ranges.every(v=>Number.isFinite(v)&&v>=0&&v<=2046)?ranges[0]+ranges[1]:combined.km;
+ if(Number.isFinite(total))strip.append(text('strong','Общий запас хода · '+fmt(total)+' км','gear'));
+ if(energyMode.known)strip.append(text('span','Режим · '+energyMode.text,'gear'));
+ const regen=read('ID_ENERGY_RECYCLER_PERCENT_VALUE','property');
+ const brakeMode=read('ID_DRIVE_BRAKING_MODE','property');
+ const settings=[];
+ if(regen.known)settings.push('Рекуперация · '+regen.text+' %');
+ if(brakeMode.known)settings.push('Торможение · '+brakeMode.text.toLowerCase());
+ if(settings.length){
+  const details=text('details','','driveSettings');
+  details.append(text('summary',settings.join('  /  ')));
+  for(const d of [regen,brakeMode])if(d.known)details.append(text('p',d.explanation));
+  strip.append(details);
+ }
+ const gear=read('ID_DRIVE_GEAR_VALUE','property');
+ if(gear.known)strip.append(text('strong',gear.text,'gear'));
+ const indicator=(key,topic)=>SignalGuide.describe(signals.find(s=>s.source==='meter'&&s.key===key&&s.topic===topic)||{key});
+ const ready=SignalGuide.describe(expanded.find(s=>s.readyReading)||{key:'ID_DRIVE_READY_STATUS'});
+ if(ready.quality==='conflict'){
+  strip.append(text('span','Готовность · показания расходятся','unknown'));
+ }else if(ready.known){
+  strip.append(text('span',ready.text,'gear'));
+ }
+ const hold=read('ID_DRIVE_AUTO_HOLD_STATE','property');
+ if(hold.known)strip.append(text('span','Auto Hold · '+hold.text.toLowerCase(),'gear'));
+ const brake=indicator('led.epb','0x801a');
+ if(brake.known)strip.append(text('span','Стояночный тормоз · '+brake.text.toLowerCase(),'gear'));
+ const port=read('ID_EV_CHARGE_PORT_OPEN','property');
+ if(port.known&&port.text==='Открыта')strip.append(text('span','Крышка зарядного порта открыта','open'));
+ const ac=read('part.charge_ac').connected,dc=read('part.charge_dc').connected;
+ const charging=read('part.charging_display');
+ const chargeCode=expanded.find(s=>s.source==='derived'&&s.key==='part.charging_display')?.value;
+ if(ac&&dc)strip.append(text('span','Тип кабеля не определён','unknown'));
+ else if(ac||dc)strip.append(text('span','Кабель '+(ac?'AC':'DC')+' подключён','gear'));
+ const redundant=(ac||dc)&&[1,4,5].includes(Number(chargeCode));
+ if(charging.known&&Number(chargeCode)>0&&!redundant)strip.append(text('strong',charging.text,'on'));
+ for(const r of rows){
+  if(r.state==='open'){
+   const suffix=r.group==='doors'?' дверь':r.group==='windows'&&r.label!=='Люк'?' окно':'';
+   strip.append(text('span',r.label+suffix+' · '+r.value.toLowerCase(),'open'));
+  }else if(r.group==='seats'&&r.state==='on'){
+   strip.append(text('span',r.label+' · '+r.value.toLowerCase(),'activeSeat'));
+  }else if(r.key==='ac'&&r.state==='on')strip.append(text('span','Кондиционер включён','cool'));
+ }
+ renderStates(rows,alerts);
+}
+
+function renderEnergy(m,read){
+ const cards=$('cards');cards.replaceChildren();
+ function card(title,key,cls,keys){
+  const el=text('article','','card '+cls),help=text('details','','metricHelp'),line=text('summary',title);
+  line.append(text('span','ⓘ'));help.append(line,...keys.map(k=>text('p',metricExplanation(k))));
+  const n=text('div',fmt(m[key]),'number');n.append(text('span','км','unit'));
+  el.append(help,n);cards.append(el);return el;
+ }
+ for(const [title,range,level,label,cls] of [
+  ['Запас хода · электро','ev_range_km','soc_pct','Заряд','electric'],
+  ['Запас хода · топливо','fuel_range_km','fuel_pct','Бак','fuel']]){
+   const el=card(title,range,cls,cls==='fuel'?[range,level,'part.fuel_liters']:[range,level]),v=m[level],line=text('div',label,'pair');
+   const liters=cls==='fuel'?read('part.fuel_liters'):null;
+   const showLiters=liters?.known&&(v==null||Math.abs(liters.liters-0.6*v)<=2);
+   const levelText=[v==null?'':fmt(v)+' %',showLiters?liters.text+' л':''].filter(Boolean).join(' · ');
+   line.append(text('strong',levelText||'Нет данных'));
+   el.append(line);
+   if(v!=null){const bar=text('progress','');bar.max=100;bar.value=v;bar.setAttribute('aria-label',label);el.append(bar);}
+   const trip=read(cls==='electric'?'part.electric_trip':'part.fuel_trip');
+   const detail=text('details','','trip'),head=text('summary','');
+   head.append(text('span','Расход за поездку'),text('strong',trip.known?trip.text+' '+trip.unit:'Нет данных'));
+   detail.append(head,text('p',trip.explanation));el.append(detail);
+ }
+ const odo=card('Общий пробег','odometer_km','odo',['odometer_km','ev_lifetime_km']);
+ for(const [label,key]of [['Электро','ev_lifetime_km'],['ДВС','ice_lifetime_km']]){
+  const line=text('div',label,'pair');line.append(text('strong',fmt(m[key])+' км'));odo.append(line);
+ }
+}
+function svg(tag,attrs,content){const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const[k,v]of Object.entries(attrs))n.setAttribute(k,v);if(content!==undefined)n.textContent=content;return n;}
+function stateRows(panel,rows){
+ for(const row of rows){
+  const line=text('details','','stateDetail'),summary=text('summary','','stateRow');
+  summary.append(text('span',row.label),text('strong',row.value,'state '+row.state));
+  line.append(summary,text('p',stateExplanation(row)));panel.append(line);
+ }
+}
+function renderStates(rows,alerts=[]){
+ const by=group=>rows.filter(r=>r.group===group);
+ const body=text('section','','statePanel bodyPanel');
+ body.append(text('h2','Кузов и шины'));
+ for(const [group,label,count]of [['doors','Двери',4],['windows','Окна и люк',5]]){
+  const items=by(group),open=items.filter(r=>r.state==='open').length;
+  const closed=items.length===count&&items.every(r=>r.state==='closed');
+  const detail=text('details','','stateDetail'),line=text('summary','','stateRow');
+  line.append(text('span',label),text('strong',open?'Открыто · '+open:closed?'Все закрыты':'Нет полных данных','state '+(open?'open':closed?'closed':'unknown')));
+  detail.append(line);detail.open=!!open;stateRows(detail,items);body.append(detail);
+ }
+ stateRows(body,by('trunk'));
+ const tires=text('div','','tires');
+ const car=svg('svg',{viewBox:'0 0 112 215','aria-hidden':'true'});
+ const wheels=['fl','fr','rl','rr'].map((zone,i)=>({
+  pressure:rows.find(r=>r.key==='tpms'+zone+'.p'),
+  warning:alerts.find(r=>r.key==='tpms'+zone+'.w'),
+  x:i%2?93:7,y:i<2?41:151
+ }));
+ for(const {x,y,warning} of wheels){
+  car.append(svg('rect',{x,y,width:12,height:32,rx:4,fill:warning?'#ffbd62':'#8899ac'}));
+ }
+ for(const [d,fill,stroke] of [
+  ['M17 28Q19 5 56 5T95 28L99 74L97 181Q96 209 79 209H33Q16 209 15 181L13 74Z','#566679','#afbfce'],
+  ['M24 66Q56 53 88 66L80 91Q56 87 32 91ZM32 150H80L87 178Q56 184 25 178ZM20 75L28 94V149L20 170ZM92 75L84 94V149L92 170Z','#15212e','#99abbf'],
+  ['M34 96H78V143H34Z','#273545','#435467'],
+  ['M22 28L28 19L42 16M90 28L84 19L70 16','none','#effaff'],
+  ['M23 195Q56 202 89 195','none','#ff978b']
+ ])car.append(svg('path',{d,fill,stroke,'stroke-width':2}));
+ tires.append(car);
+ for(const {pressure,warning} of wheels){
+  const cell=text('div','',warning?'wheel wheelAlert':'wheel');
+  cell.append(text('small',pressure?.label||''),text('strong',pressure?.value?.replace('.',',')||'—'));
+  if(warning)cell.append(text('span','TPMS · '+warning.text.toLowerCase()));
+  tires.append(cell);
+ }
+ body.append(text('h3','Давление в шинах'),tires);
+ $('vehicleStates').replaceChildren(body,cabinPanel(rows));
+}
+let rearSelected=false;
+function seatDrawing(heat,vent,massage){
+ const drawing=svg('svg',{viewBox:'0 0 110 130',class:'chair','aria-hidden':'true'});
+ const path=(d,fill,stroke='#91a5b8',weight=1.5)=>drawing.append(svg('path',{d,fill,stroke,'stroke-width':weight,'stroke-linecap':'round','stroke-linejoin':'round'}));
+ path('M15 91L19 38Q20 21 33 20H77Q90 21 91 38L95 91Z','#44556a');
+ path('M30 30Q55 24 80 30L76 82H34Z',heat?'#794433':'#29394a');
+ path('M33 24L35 10Q36 4 42 4H68Q74 4 75 10L77 24Q55 29 33 24Z','#566a80');
+ path('M17 80Q55 74 93 80L101 113Q102 125 90 125H20Q8 125 9 113Z','#495d73');
+ path('M31 83H79L85 114Q55 118 25 114Z',vent?'#215872':'#2d4053');
+ for(let i=0;i<heat;i++)path('M'+(55+(i-(heat-1)/2)*12)+' 68q5 -7 0 -14t0 -14','none','#ffa572',3);
+ for(let i=0;i<vent;i++)path('M'+(55+(i-(vent-1)/2)*14)+' 108v-16m-4 5l4 -5l4 5','none','#7edcff',3);
+ if(massage)path('M10 38Q1 53 8 68M100 38Q109 53 102 68','none','#ceb0ff',4);
+ return drawing;
+}
+function cabinPanel(rows){
+ const panel=text('section','','statePanel cabin');
+ const row=key=>rows.find(r=>r.key===key)||{key,state:'unknown',value:'Нет данных'};
+ function fact(r,label,cls='',count=0,level=0){
+  const detail=text('details','','cabinFact '+cls+' '+r.state);
+  const head=text('summary','');
+  head.append(text('small',label),text('strong',r.value.replace('.',',')));
+  if(count&&r.state!=='unknown'){
+   const bars=text('span','','steps');bars.setAttribute('aria-hidden','true');
+   for(let i=0;i<count;i++)bars.append(text('i','',i<level?'lit':''));
+   head.append(bars);
+  }
+  detail.append(head,text('p',stateExplanation(r)));return detail;
+ }
+ const strip=text('div','','climateStrip'),fan=row('fan');
+ strip.append(fact(row('ac'),'❄ A/C','vent'),fact(fan,'Вентилятор','vent',9,parseInt(fan.value,10)),fact(row('outside_temperature'),'Снаружи'));
+ panel.append(text('h2','Климат и сиденья'),strip);
+ const modes=text('details','','modes');
+ modes.append(text('summary','Режимы климата'));
+ stateRows(modes,rows.filter(r=>r.group==='modes'));panel.append(modes);
+ const toggle=text('div','','rowSelector'),grid=text('div','','chairs');
+ const buttons=['Передний ряд','Задний ряд'].map((label,i)=>{
+  const button=text('button',label);button.onclick=()=>{rearSelected=!!i;draw();};
+  toggle.append(button);return button;
+ });
+ function draw(){
+  buttons.forEach((button,i)=>button.setAttribute('aria-pressed',String(!!i===rearSelected)));
+  grid.replaceChildren();
+  const seats=rearSelected?[['rear_left','Слева'],['rear_right','Справа']]:[['driver','Водитель',1],['passenger','Пассажир',4]];
+  for(const [zone,name,area] of seats){
+   const section=text('section',''),heat=row('seat_heat_'+zone),vent=row('seat_vent_'+zone),massage=row('seat_massage_'+zone);
+   const occupancy=row('occupancy_'+zone);
+   const badge=text('details','','occupancy '+occupancy.state);
+   const summary=text('summary',occupancy.value);
+   summary.setAttribute('aria-label',name+' · занятость кресла · '+occupancy.value);
+   badge.append(summary,text('p',stateExplanation(occupancy)));
+   section.append(text('h3',name),badge);
+   if(area)section.append(fact(row('temperature_'+area),'Задано','target'));
+   section.append(seatDrawing(heat.level,vent.level,massage.level),
+    fact(heat,'Подогрев','heat',3,heat.level),fact(vent,'Вентиляция','vent',3,vent.level),fact(massage,'Массаж','massage'));
+   grid.append(section);
+  }
+ }
+ draw();panel.append(toggle,grid);return panel;
+}
+function metricExplanation(key){if(key==='part.fuel_liters')return SignalGuide.describe({key}).explanation;if(key.includes('lifetime'))return 'Пробег на электричестве и с ДВС за всё время по отдельным счётчикам автомобиля.';const keys={odometer_km:'ID_DRIVE_TOTAL_MILE_VALUE',soc_pct:'soc.soc',ev_range_km:'mileage.dtedisplay',fuel_pct:'fuel_left_percent',fuel_range_km:'fuel_left_dte'};return SignalGuide.describe({key:keys[key]}).explanation;}
+function stateExplanation(row){
+ if(row.group==='windows')return 'Положение окна или люка на момент снимка. Процент показывает шкалу открытия автомобиля; это не размер щели в сантиметрах.';
+ if(row.group==='doors')return 'Положение двери на момент снимка. «Закрыта» не означает, что центральный замок заперт.';
+ if(row.group==='seats')return row.explanation||'Выбранный режим сиденья. «Нет данных» не означает «выключено».';
+ if(row.group==='tires')return 'Давление в указанном колесе, в барах. Это последнее полученное показание, не проверка исправности шины.';
+ if(row.explanation)return row.explanation;
+ const key=row.key==='ac'?'ID_AC_ON_SWITCH':row.key==='fan'?'ID_AC_FAN_SPEED_VALUE':row.key==='outside_temperature'?'temperature':'ID_AC_TMP_VALUE';return SignalGuide.describe({key}).explanation;
+}
+</script>
+<!-- OVERVIEW_END -->
+<script>
+'use strict';
+const groups=[['overview','Обзор'],['energy','Энергия'],['drive','Движение'],['tires','Шины'],['climate','Климат'],['body','Кузов'],['seats','Сиденья'],['lights','Освещение'],['assist','Помощники'],['all','Поля автомобиля'],['startup','Диагностика']];
+let serviceState={automatic:false,busy:false,interval:5,location_enabled:true};
+let current=null,section='overview',query='',missing=false,busy=false,technical=false;
+const labels={
+'soc.soc':['Заряд батареи','%'],'mileage.dtedisplay':['Запас хода на электричестве','км'],'fuel_left_dte':['Запас хода на бензине','км'],'fuel_left_percent':['Топливо в баке','%'],'speed.speedval':['Скорость','км/ч'],'temperature':['Наружная температура','°C'],'mileage_total':['Суммарный запас хода','км'],'mileage.odo':['Поле пробега приборки',''],'gear.gear':['Положение селектора',''],'drvmode':['Режим движения',''],'charge.soc':['Заряд в зарядном экране','%'],'charge.range':['Запас хода в зарядном экране','км'],
+'ID_DRIVE_TOTAL_MILE_VALUE':['Общий пробег','км',0.1], 'ID_ENERGY_REMAINING_MILEAGE_STATE':['Запасы хода — исходный массив',''],
+'ID_ENERGY_VEHICLE_FUEL_STATUS':['Состояние топливной системы',''],'ID_ENERGY_REEV_OPER_STATUS':['Работа гибридной системы',''],'ID_ENERGY_BCU_STATUS':['Состояние блока батареи',''],'ID_ENERGY_HV_BATT_STATUS':['Высоковольтная батарея',''],'ID_ENERGY_MANAGER_MODE':['Режим управления энергией',''],
+'ID_AC_AUTO_MODE':['Автоматический режим климата',''],'ID_AC_CIRCLE_MODE':['Рециркуляция воздуха',''],'ID_AC_TMP_VALUE':['Заданная температура','°C'],'ID_AC_FAN_SPEED_VALUE':['Уровень вентилятора',''],'ID_AC_ON_SWITCH':['Состояние кондиционера',''],'ID_AC_FRONT_MODE':['Режим переднего климата',''],'ID_AC_TEMP_REGION_SYNC_MODE':['Синхронизация климатических зон',''],'ID_AC_MAX_REFRIGERATION_MODE':['Максимальное охлаждение',''],'ID_AC_MAX_HOT_MODE':['Максимальный обогрев',''],'ID_MIRROR_DEFROSTER_STATUS':['Обогрев / обдув стекла — исходный код',''],
+'ID_DOOR_OPEN_STATUS':['Состояние дверей',''],'ID_WINDOW_LOCK_STATUS':['Блокировка стеклоподъёмников',''],'ID_DOOR_CHILD_LOCK_STATUS':['Детский замок',''],'ID_DOOR_UNLOCK_MODE':['Режим разблокировки дверей',''],'ID_DOOR_PARKING_LOCK_STATUS':['Автоматическое отпирание при парковке',''],'ID_MIRROR_AUTO_FOLD_STATUS':['Автоматическое складывание зеркал',''],
+'ID_DRIVING_MODE':['Режим движения',''],'ID_DRIVE_GEAR_VALUE':['Состояние коробки передач',''],'ID_DRIVE_ACC_MODE':['Настройка разгона',''],'ID_DRIVE_AUTO_HOLD_STATE':['Состояние Auto Hold',''],'ID_DRIVE_HDC_SWITCH':['Помощь при спуске',''],'ID_DRIVE_BRAKING_MODE':['Режим торможения',''],'ID_DRIVE_STEER_MODE':['Режим рулевого управления',''],'ID_ENERGY_EPB_STATUS':['Стояночный тормоз',''],'ID_ENERGY_RECYCLER_PERCENT_VALUE':['Рекуперация энергии',''],'ID_ESC_SWITCH':['Система стабилизации',''],
+'ID_LIGHT_FRONT_LIGHT_SWITCH':['Передние фары',''],'ID_LIGHT_LOBEAM_STATUS':['Ближний свет',''],'ID_LIGHT_HIBEAM_STATUS':['Дальний свет',''],'ID_LIGHT_REAR_FOG_SWITCH':['Задний противотуманный свет',''],'ID_LIGHT_DAY_RUNNING_SWITCH':['Дневные ходовые огни',''],'ID_LIGHT_TOP_TO_DOOR_SWITCH':['Свет салона при открытии дверей',''],
+'ID_SEAT_LEARN_STATUS':['Калибровка сиденья',''],'ID_SEAT_SEAT_IN_OUT':['Комфортная посадка водителя',''],'ID_SEAT_SECOND_ROW_IN_OUT':['Комфортная посадка второго ряда',''],'ID_SEAT_COMFORTABLE_INOUT_SWITCH':['Комфортная посадка пассажира',''],'ID_SEAT_COMFORT_IN_OUT_RUN_STATUS':['Состояние комфортной посадки',''],
+'ID_ENERGY_WIRELESS_CHRG_SWITCH':['Беспроводная зарядка',''],'ID_SCREEN_ROTATE_ADJUST_VALUE':['Положение экрана','']};
+Object.assign(labels,{
+'ID_DRIVE_REEV_TOTAL_MILE_VALUE':['Пробег на электро и с ДВС',''],
+'vehicle.drive.totalMileageElectricity':['Накопленный пробег на электро','км'],
+'vehicle.drive.totalMileageFuel':['Накопленный пробег с ДВС','км'],
+'vehicle.drive.totalVoltage':['Напряжение тяговой батареи','В'],
+'vehicle.drive.totalCurrent':['Индикатор тока HMI — неполный диапазон','А'],
+'vehicle.drive.averageTemperature':['Средняя температура батареи','°C'],
+'ID_OTHER_TANK_TURN_SWITCH':['Общий массив CST / шасси — исходные данные',''],
+'ID_DRIVE_ENGINE_RUN_STATUS':['Массив состояния двигателя — исходные данные',''],
+'ENV_OUTSIDE_TEMPERATURE':['Наружная температура','°C'],
+'HVAC_TEMPERATURE_CURRENT':['Температура салона — исходное значение',''],
+'HVAC_TEMPERATURE_SET':['Заданная температура — исходное значение',''],
+'ID_DOOR_TRUNK_STATUS':['Состояние багажника',''],
+'limitspeed':['Ограничение скорости — исходный код',''],
+'front_calc_pvalue':['Опорное давление передней оси — не датчик колеса',''],
+'rear_calc_pvalue':['Опорное давление задней оси — не датчик колеса',''],
+'ID_AC_INNER_PM_VALUE':['Частицы в салоне — требует проверки датчика',''],
+'ID_AC_INNER_CO2_VALUE':['CO₂ в салоне — требует проверки датчика','']});
+const tireLabels={'tpmsfl.p':'Переднее левое','tpmsfr.p':'Переднее правое','tpmsrl.p':'Заднее левое','tpmsrr.p':'Заднее правое'};
+for(const [k,v] of Object.entries(tireLabels))labels[k]=['Давление · '+v.toLowerCase(),'бар'];
+
+Object.assign(labels,{
+ 'ID_WINDOW_POSITION':['Открытие окна',''],
+ 'ID_OTHER_WIRELS_CHARGE_STATUS':['Беспроводная зарядка · настройка',''],
+ 'ID_LIGHT_REAR_FOG_SWITCH':['Задний противотуманный свет · настройка','']
+});
+const explanations={
+ 'soc.soc':'Какую долю заряда показывает автомобиль. Это не здоровье батареи и не её ёмкость в кВт⋅ч.',
+ 'mileage.dtedisplay':'Оценка оставшегося пути на электричестве. Она меняется с условиями поездки и не гарантирует указанное расстояние.',
+ 'fuel_left_dte':'Оценка автомобиля, сколько ещё можно проехать на бензине. Это не пробег двигателя за всё время.',
+ 'fuel_left_percent':'Оставшееся топливо в процентах по данным машины. Литры по этому числу не вычисляются.',
+ 'ID_DRIVE_TOTAL_MILE_VALUE':'Накопленный общий пробег автомобиля. Не вычисляется нашим приложением и не зависит от GPS.',
+ 'ID_AC_TMP_VALUE':'Температура, которую попросили поддерживать настройкой климата. Это не измеренная температура воздуха в салоне.',
+ 'ID_AC_FAN_SPEED_VALUE':'Выбранная ступень вентилятора: 0–9. Это не обороты в минуту и не процент мощности.',
+ 'ID_DOOR_OPEN_STATUS':'Последнее прочитанное положение конкретной двери. После обновления оно может измениться; приложение не заменяет штатное предупреждение.',
+ 'ID_WINDOW_POSITION':'Насколько открыто окно по шкале штатного приложения. 0% — закрыто, 100% — полностью открыто. Это не точный размер щели в сантиметрах.',
+ 'ID_LIGHT_REAR_FOG_SWITCH':'Состояние переключателя заднего противотуманного света. Оно не подтверждает исправность лампы.',
+ 'ID_OTHER_WIRELS_CHARGE_STATUS':'Разрешена ли работа беспроводной зарядки. «Включена» не означает, что телефон лежит на площадке и получает энергию.',
+ 'temperature':'Температура снаружи по данным машины на момент чтения.',
+ 'ENV_OUTSIDE_TEMPERATURE':'Наружная температура из отдельного свойства автомобиля. Может обновляться не одновременно с приборкой.',
+ 'HVAC_TEMPERATURE_CURRENT':'Потенциальный датчик температуры салона. В штатном коде есть неоднозначный пересчёт; до сверки градусы не показываются.',
+ 'ID_ENERGY_BCU_STATUS':'Пакет нескольких сигналов блока батареи. Индексы массива ещё не расшифрованы: это не одно измерение и не список ошибок.',
+ 'ID_DRIVE_ENGINE_RUN_STATUS':'Пакет разных сигналов двигателя. Изменение числа само по себе не доказывает, что это обороты или температура.',
+ 'ID_OTHER_TANK_TURN_SWITCH':'Штатный код использует это поле как общий пакет шасси/CST. Название TANK_TURN не подтверждает наличие «танкового разворота».',
+ 'speed.speedval':'Поле скорости приборки. Масштаб этого пути ещё не подтверждён, поэтому оно не используется как спидометр.',
+ 'limitspeed':'Исходный код ограничения скорости. Большие служебные числа не переводятся в км/ч.',
+ 'ID_AC_INNER_PM_VALUE':'Поле частиц в салоне. Наличие рабочего датчика и единицы на этой машине ещё не подтверждены.',
+ 'ID_AC_INNER_CO2_VALUE':'Поле CO₂ в салоне. Нули без проверки датчика не означают чистый воздух.'
+};
+function explanation(s){
+ if(SignalGuide.describe(s).explanation)return SignalGuide.describe(s).explanation;
+ if(tireLabels[s.key])return 'Давление в указанном колесе, в барах. Это последний полученный снимок; он не заменяет штатные предупреждения TPMS.';
+ if(/^tpms.*\.t$/.test(s.key))return 'Поле температуры шины. Полученные нули ещё не подтверждены как реальные 0 °C.';
+ if(s.source==='virtual')return 'Дополнительный путь через штатный сервис пока не дал эти показания на этой машине. Прочерк означает отсутствие данных, а не ноль.';
+ return explanations[s.key]||'Назначение или кодировка пока не подтверждены. Исходное значение сохранено для проверки; считать его измерением или неисправностью нельзя.';
+}
+
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const signals=()=>SignalGuide.expand(current?.signals||[],current?.read_mode==='manual');
+// Source + topic + area are part of a signal's identity. No cross-topic fallback.
+const getArea=(key,area)=>signals().find(s=>s.source==='property'&&s.key===key&&s.area===area&&s.status==='ok');
+const getVirtual=(key)=>signals().find(s=>s.source==='virtual'&&s.key===key&&s.status==='ok');
+const get=(key)=>signals().find(s=>s.key===key&&s.status==='ok'&&(key.startsWith('ID_')||key==='ENV_OUTSIDE_TEMPERATURE'?s.source==='property'&&s.area===0:s.source==='meter'&&s.topic==='0x8001'));
+const textValue=v=>Array.isArray(v)||v&&typeof v==='object'?JSON.stringify(v):String(v??'—');
+const niceNumber=v=>typeof v==='number'?new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(v):textValue(v);
+const numeric=v=>(typeof v==='number'||typeof v==='string'&&v.trim()!==''&&/^-?\d+(\.\d+)?$/.test(v))&&Number.isFinite(Number(v))?Number(v):null;
+function definition(s){return labels[s.key]||[s.key.replace(/^ID_/,'').replaceAll('_',' '),''];}
+const zoneMaps={ID_AC_TMP_VALUE:{1:'водитель',4:'пассажир'},ID_DOOR_OPEN_STATUS:{1:'передняя левая',4:'передняя правая',16:'задняя левая',64:'задняя правая'},ID_WINDOW_POSITION:{16:'переднее левое',64:'переднее правое',256:'заднее левое',1024:'заднее правое',65536:'люк'}};
+function titleOf(s){if(s.readyReading||SignalGuide.isSourcePacket(s)||['ID_WINDOW_LOCK_STATUS','ID_DOOR_KEY_SET_STATUS','ID_TRAIL_MODE','ID_DRIVE_ENGINE_RUN_STATUS','ID_OTHER_TANK_TURN_SWITCH','ADS_OAStatus','AD_AEBActive','AD_FCTBActive','AD_RCTBActive'].includes(s.key))return SignalGuide.describe(s).title;if(s.key==='warn.warningidx'||SignalGuide.describe(s).lampCode!==undefined||s.source==='derived'||SignalGuide.describe(s).known)return SignalGuide.describe(s).title;if(s.key==='ID_OTHER_WIRELS_CHARGE_STATUS'&&s.area===1)return 'Беспроводная зарядка разрешена';if(s.key==='ID_AC_FAN_SPEED_VALUE'&&s.area===1)return 'Вентилятор спереди';if(s.key==='ID_LIGHT_REAR_FOG_SWITCH'&&s.area===0)return 'Задний противотуманный свет';if(s.key==='ID_WINDOW_POSITION'&&s.area===65536)return 'Открытие люка';const z=zoneMaps[s.key]?.[s.area];return (SignalGuide.describe(s).title==='Сигнал без подтверждённого названия'?SignalGuide.describe(s).title:definition(s)[0])+(z?' · '+z:s.source==='property'&&s.area?' · зона '+s.area:'');}
+function decode(s){
+ if(!s||s.status!=='ok')return {text:'—',unit:'',known:false,reason:'Источник недоступен'};
+ const n=numeric(s.value),k=s.key;
+ const val=(v,unit,note)=>({text:niceNumber(v),unit,known:true,note});
+ const invalid=reason=>({text:'—',unit:'',known:true,invalid:true,reason});
+ if(s.source==='meter'&&s.topic==='0x8001'){
+  const units={'soc.soc':'%','fuel_left_percent':'%','mileage.dtedisplay':'км','fuel_left_dte':'км','temperature':'°C',...Object.fromEntries(Object.keys(tireLabels).map(k=>[k,'бар']))};
+  if(k in units){
+   if(n===null)return invalid('Не числовое показание');
+   if((units[k]==='%'&&(n<0||n>100))||(units[k]==='км'&&(n<0||n>=65535))||(units[k]==='бар'&&(n<0||n>10))||(k==='temperature'&&(n< -60||n>85)))return invalid('Значение вне допустимого диапазона отображения');
+   return val(n,units[k],'Значение из пакета приборки, без повторного пересчёта');
+  }
+ }
+ if(s.source==='virtual'){
+  if(k==='vehicle.drive.totalVoltage')return n!==null&&n>0&&n<2000?val(n,'В','Штатное преобразование; на этой машине ещё не сверено'):invalid('Нет подтверждённого напряжения');
+  if(k==='vehicle.drive.averageTemperature')return n!==null&&n> -40&&n<150?val(n,'°C','Штатное преобразование; на этой машине ещё не сверено'):invalid('Граничное или неподтверждённое значение температуры');
+  if(k==='vehicle.drive.totalCurrent')return {text:textValue(s.value),unit:'А',known:false,reason:'HMI обрезает одну сторону тока до нуля; мощность не рассчитывается'};
+  if(['vehicle.drive.totalMileageElectricity','vehicle.drive.totalMileageFuel'].includes(k))return n!==null&&n>=0&&n<10000000?val(n,'км','Пробег за всё время'):invalid('Некорректный счётчик');
+ }
+ if(s.source==='property'){
+  if(k==='ID_WINDOW_POSITION'&&zoneMaps[k]?.[s.area]){
+   if(n===null||!Number.isInteger(n)||n<1||n>101)return invalid('Нет достоверного положения окна');
+   const raw=s.area===65536?(n>=95?101:n<=5?1:n):n,percent=raw-1;
+   return {...val(percent===0?'Закрыто':percent===100?'Полностью открыто':'Открыто на '+percent+'%',''),percent};
+  }
+  if(k==='ID_LIGHT_REAR_FOG_SWITCH'&&s.area===0){
+   if(n!==0&&n!==1)return invalid('Неизвестное состояние переключателя');
+   return val(n===1?'Включён':'Выключен','','Расшифровка по штатному экрану освещения');
+  }
+  if(k==='ID_OTHER_WIRELS_CHARGE_STATUS'&&s.area===1){
+   if(n!==1&&n!==2)return invalid('Настройка зарядки не определена');
+   return val(n===2?'Включена':'Выключена','','Разрешение работы площадки, не факт зарядки телефона');
+  }
+  if(k==='ID_DRIVE_TOTAL_MILE_VALUE'&&s.area===0){if(n===null||!Number.isInteger(n)||n<0||n>=4294967294)return invalid('Некорректный одометр');return val(n/10,'км');}
+  if(k==='ENV_OUTSIDE_TEMPERATURE'&&s.area===0&&n!==null&&n>=-60&&n<=85)return val(n,'°C','Стандартное свойство, исходные градусы Celsius');
+  if(k==='ID_AC_TMP_VALUE'&&[1,4].includes(s.area)){
+   if(n===null||!Number.isInteger(n)||n<0||n>30)return invalid('Неизвестный код температуры');
+   if(n===0||n===30)return val(n===0?'Минимум':'Максимум','','Крайнее положение регулятора; штатный код преобразует в 17,5 / 32,5');
+   return val(18+(n-1)*0.5,'°C','Выбранная температура, не показание датчика салона');
+  }
+  if(k==='ID_AC_FAN_SPEED_VALUE'&&s.area===1){
+   if(n===null||!Number.isInteger(n)||n<0||n>9)return invalid('Неизвестная ступень вентилятора');
+   return val(n,'ступень','Уровень 0–9 по штатному приложению; не обороты в минуту');
+  }
+  if(k==='ID_DOOR_OPEN_STATUS'&&zoneMaps[k][s.area]){
+   if(n===1||n===2)return val(n===1?'Открыта':'Закрыта','');
+   if(n===0)return invalid('Штатный код помечает 0 как недоступное');
+  }
+ }
+ const guide=SignalGuide.describe(s);return {...guide,invalid:guide.quality==='invalid'||guide.quality==='unavailable'};
+}
+function display(s){return decode(s).text;}
+function lifetime(index){
+ const keys=['vehicle.drive.totalMileageFuel','vehicle.drive.totalMileageElectricity'];
+ const v=getVirtual(keys[index]),other=getVirtual(keys[1-index]);
+ if(v){
+  const n=numeric(v.value),o=other?numeric(other.value):null,totalRaw=get('ID_DRIVE_TOTAL_MILE_VALUE')?.value,total=typeof totalRaw==='number'?totalRaw/10:null;
+  if(n===null||n<0||n>=10000000||total!==null&&n>total+1)return {text:'—',note:'Счётчик не согласуется с одометром'};
+  if(n===0&&o===0&&total>0)return {text:'—',note:'Служба вернула два нуля при ненулевом пробеге'};
+  return {value:n,text:niceNumber(n),note:'Пробег за всё время',source:'virtual'};
+ }
+ const s=get('ID_DRIVE_REEV_TOTAL_MILE_VALUE');
+ if(!s)return {text:'—',note:current?'Счётчик пока недоступен':'Проверим при обновлении'};
+ const decoded=SignalGuide.describe(s);
+ if(!decoded.known)return {text:'—',note:'Счётчики недоступны или расходятся с одометром'};
+ const value=decoded.miles[index];
+ return {value,text:niceNumber(value),note:decoded.explanation};
+}
+function nav(){const visible=groups.filter(([key])=>!current||key==='overview'||key==='all'||key==='startup'||signals().some(s=>s.group===key&&fieldReading(s).known));document.getElementById('nav').innerHTML=visible.map(([key,title])=>`<button class="nav ${key===section?'active':''}" data-section="${key}"><span>${title}</span></button>`).join('');document.querySelectorAll('[data-section]').forEach(b=>b.onclick=()=>{section=b.dataset.section;query='';technical=missing=false;render();window.scrollTo(0,0)});}
+function overviewMetrics(){
+ const m={};
+ for(const [name,key] of Object.entries({soc_pct:'soc.soc',fuel_pct:'fuel_left_percent',ev_range_km:'mileage.dtedisplay',fuel_range_km:'fuel_left_dte',odometer_km:'ID_DRIVE_TOTAL_MILE_VALUE'})){
+  const s=get(key);
+  if(s&&SignalGuide.describe(s).known)m[name]=Number(s.value)/(name==='odometer_km'?10:1);
+ }
+ m.ice_lifetime_km=lifetime(0).value;
+ m.ev_lifetime_km=lifetime(1).value;
+ return m;
+}
+function overview(){
+ return '<div class="overview">'+locationPanel()+'<div id="snapshotFlags" aria-label="Состояние при замере"></div><div id="cards" class="cards"></div><div id="vehicleStates" class="stateGrid"></div></div>';
+}
+
+const localWarnings={};
+const fieldReading=s=>SignalGuide.describeWithWarnings(s,localWarnings);
+const isMissing=d=>d.quality==='unavailable'||d.quality==='invalid';
+function sectionFields(){
+ return signals().filter(s=>section==='all'||s.group===section&&!SignalGuide.isSourcePacket(s));
+}
+function filtered(){
+ const needle=query.trim().toLowerCase();
+ return sectionFields().filter(s=>{
+  const d=fieldReading(s);
+  if(!(d.known||(isMissing(d)?missing:technical)))return false;
+  return !needle||[s.key,d.title,d.text,d.explanation,textValue(s.value)].join(' ').toLowerCase().includes(needle);
+ });
+}
+function signalCard(s){
+ const d=fieldReading(s),unavailable=isMissing(d);
+ const value=s.status==='deferred'?'Не прочитано за отведённое время':d.text+(d.unit?' '+d.unit:'');
+ const detail={поле:s.key,источник:s.source==='meter'?'Приборка '+s.topic:s.source==='virtual'?'Штатный CaSdkService':'Свойство Changan',...(s.id?{id:s.id,зона:s.area}:{}),значение:s.value??null,...(s.origin?{поле_массива:s.origin}:{}),...(s.detail?{причина:s.detail}:{}),...(s.interpretation?{примечание:s.interpretation}:{}),...(s.vendor_time?{время_службы:s.vendor_time}:{}),...(s.timestamp_ns!==undefined?{время_источника_ns:s.timestamp_ns}:{}),...(s.sample_at?{время_пакета:s.sample_at}: {})};
+ return `<details class="signal ${!unavailable?'':'unavailable'}"><summary><div class="topline"><span class="name">${esc(d.title)}</span></div><div class="reading">${esc(value)}</div>${d.percent!==undefined?`<div class="meter" aria-hidden="true"><i style="width:${d.percent}%"></i></div>`:''}</summary><p class="explanation"><strong>Что это значит</strong><br>${esc(d.explanation)}${d.reason?' '+esc(d.reason):''}</p><pre class="details">${esc(JSON.stringify(detail,null,2))}</pre></details>`;}
+function list(){
+ const all=sectionFields().map(fieldReading),unavailable=all.filter(isMissing).length,codes=all.filter(d=>!d.known&&!isMissing(d)).length;
+ return `<div class="sectionhead"><h2>${groups.find(x=>x[0]===section)?.[1]||'Сигналы'}</h2><span class="badge" id="resultsCount"></span></div><p class="sub">${current?.read_mode==='manual'?'Полная диагностика включает дополнительные поля, доступные только в машине.':'Показания последнего обновления'}</p><div class="filters"><input class="search" id="search" type="search" placeholder="Найти показатель или исходное поле" value="${esc(query)}" aria-label="Поиск показаний"><button class="filterbutton ${technical?'on':''}" id="technical" aria-pressed="${technical}" ${codes||technical?'':'hidden'}>${technical?'✓ ':''}Исходные коды · ${codes}</button><button class="filterbutton ${missing?'on':''}" id="missing" aria-pressed="${missing}" ${unavailable||missing?'':'hidden'}>${missing?'✓ ':''}Недоступные · ${unavailable}</button></div><div class="signalgrid" id="signalgrid"></div>`;}
+function renderCards(){const rows=filtered();document.getElementById('resultsCount').textContent='Показано · '+rows.length;document.getElementById('signalgrid').innerHTML=rows.length?rows.map(signalCard).join(''):'<div class="nothing">'+(current?'Нет подходящих показаний. Измени поиск или фильтры.':'Сначала нажми «Обновить всё».')+'</div>';}
+function render(){if(current&&section!=='overview'&&section!=='all'&&section!=='startup'&&!signals().some(s=>s.group===section&&fieldReading(s).known))section='all';nav();if(!busy)document.getElementById('refresh').textContent=section==='all'?'Полная диагностика':'↻  Обновить всё';document.getElementById('heading').textContent=section==='overview'?'Состояние автомобиля':groups.find(g=>g[0]===section)[1];document.getElementById('content').innerHTML=section==='startup'?'<div class="overview"><section id="lampPanel" class="statePanel"></section></div><h2>Диагностика запуска</h2>'+StartupGuide.render(serviceState.startup_diagnostics):section==='overview'?overview():list();if(section==='startup')renderLampPanel(current?.signals||[]);
+ if(section==='overview')renderSnapshot(overviewMetrics(),current?.signals||[],()=>{section='startup';query='';render();window.scrollTo(0,0)});
+ if(section!=='overview'&&section!=='startup'){renderCards();document.getElementById('search').oninput=e=>{query=e.target.value;renderCards()};document.getElementById('technical').onclick=()=>{technical=!technical;render()};document.getElementById('missing').onclick=()=>{missing=!missing;render()};}}
+window.setBusy=v=>{busy=v;document.getElementById('refresh').disabled=v;document.getElementById('refresh').textContent=v?'Обновляю…':section==='all'?'Полная диагностика':'↻  Обновить всё';document.getElementById('cancel').hidden=!v;document.getElementById('progress').hidden=!v;if(v){document.getElementById('error').hidden=true;document.getElementById('bar').style.width='4%';document.getElementById('status').textContent=current?'Обновление… Ниже предыдущий снимок':'Получаю первый снимок…'}else restoreStatus();};
+function restoreStatus(){document.getElementById('status').innerHTML=current?`Снимок от <b>${esc(new Date(current.completed_at||current.captured_at).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'}))}</b>`:'Снимок ещё не получен';}
+window.setProgress=(n,total)=>{document.getElementById('bar').style.width=Math.min(94,8+86*n/Math.max(1,total))+'%';};
+window.applySnapshot=r=>{current=r;setBusy(false);const ok=signals().filter(s=>s.status==='ok').length;document.getElementById('count').textContent=r.read_mode==='automatic'?'Автоопрос':'Обновлено вручную';render();};
+window.showError=msg=>{const e=document.getElementById('error');e.textContent=msg;e.hidden=false;};
+
+function locationPanel(){
+ const loc=current?.location,fix=loc?.fix;
+ const valid=fix&&Number.isFinite(fix.latitude)&&Number.isFinite(fix.longitude)&&Math.abs(fix.latitude)<=90&&Math.abs(fix.longitude)<=180;
+ if(!serviceState.location_enabled)return '<section class="locationpanel"><h2>Координаты</h2><p class="note">Получение координат выключено.</p></section>';
+ if(serviceState.location_permission===false)return '<section class="locationpanel"><h2>Координаты</h2><p class="note">Нет доступа к местоположению. Открой «Настройки» → «Автозапуск и координаты».</p></section>';
+ if(!valid)return `<section class="locationpanel"><h2>Координаты</h2><p class="note">${esc(loc?.status||'Разрешение включено. Координаты запросятся при следующем обновлении.')}</p></section>`;
+ return `<section class="locationpanel"><h2>Последняя позиция</h2><p class="coordinates">${fix.latitude.toFixed(6)}, ${fix.longitude.toFixed(6)}</p><div>Точность ± ${niceNumber(fix.accuracy_m)} м · Время определения ${esc(new Date(fix.time).toLocaleString('ru-RU'))}</div><p class="note">${esc(loc.status)}${(loc.age_seconds||0)>120?' · устаревшая точка':''}${fix.mock?' · тестовые координаты':''}</p></section>`;
+}
+window.applyServiceState=s=>{
+ serviceState=s;
+ if(s.upload){const u=s.upload;document.getElementById('uploadStatus').textContent=u.status+(u.last_success?' · успешно: '+new Date(u.last_success).toLocaleString('ru-RU'):'');if(document.activeElement!==document.getElementById('uploadEndpoint'))document.getElementById('uploadEndpoint').value=u.endpoint;document.getElementById('uploadEnabled').checked=!!u.enabled;}
+ document.getElementById('pollInterval').value=String(s.interval||5);document.getElementById('locationEnabled').checked=!!s.location_enabled;
+ document.getElementById('autoToggle').disabled=false;
+ document.getElementById('autoToggle').textContent=s.automatic?'Выключить автозапуск':'Включить автозапуск';
+ document.getElementById('serviceMessage').textContent=(s.startup_wait_seconds?'Ожидание запуска систем · ':s.collecting?'Сбор работает · ':s.automatic?'Автозапуск включён · ':'')+(s.message||'');
+ const locationButton=document.getElementById('backgroundLocation');
+ locationButton.hidden=s.location_enabled===false||!!s.background_location_permission;
+ locationButton.textContent=s.location_permission===false?'Открыть разрешения Android':'Разрешить координаты при автозапуске';
+ document.getElementById('backgroundLocationHint').textContent=s.location_enabled===false?'Получение координат выключено.':s.background_location_permission?'Координаты при автозапуске разрешены.':s.location_permission===false?'Разреши доступ к местоположению в Android. Остальные показания доступны и без него.':'Для фоновых координат выбери в Android «Местоположение» → «Разрешить в любом режиме».';
+ setBusy(!!s.busy);render();
+};
+$('settings').onclick=()=>{
+ const panels=$('settingsPanels');
+ panels.hidden=!panels.hidden;
+ $('settings').setAttribute('aria-expanded',String(!panels.hidden));
+};
+window.showIdentity=value=>{const e=document.getElementById('publicIdentity');e.textContent=value;e.hidden=false;};
+document.getElementById('saveUpload').onclick=()=>window.VehicleActions?.upload(document.getElementById('uploadEndpoint').value.trim(),document.getElementById('uploadEnabled').checked);
+document.getElementById('identity').onclick=()=>window.VehicleActions?.identity();
+function configurePolling(){window.VehicleActions?.configure(Number(document.getElementById('pollInterval').value),document.getElementById('locationEnabled').checked);}
+document.getElementById('backgroundLocation').onclick=()=>window.VehicleActions?.backgroundLocation();
+document.getElementById('pollInterval').onchange=configurePolling;document.getElementById('locationEnabled').onchange=configurePolling;
+document.getElementById('autoToggle').onclick=()=>window.VehicleActions?.automatic(!serviceState.automatic);
+
+document.getElementById('refresh').onclick=()=>{if(!busy)window.VehicleActions?.refresh();};document.getElementById('cancel').onclick=()=>window.VehicleActions?.cancel();render();
+</script></html>

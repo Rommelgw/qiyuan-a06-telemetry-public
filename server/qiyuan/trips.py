@@ -1,0 +1,220 @@
+"""Read-only trip reconstruction from observed counters; no GPS or graph downsampling."""
+from bisect import bisect_right
+from datetime import date, datetime, timedelta, timezone
+import json
+import math
+
+GAP = 20 * 60
+PARK_PAUSE = 10 * 60
+
+
+def calendar_bounds(day, period):
+    if not 2000 <= day.year <= 2100:
+        raise ValueError('date')
+    if period == 'day':
+        first, last = day, day + timedelta(days=1)
+    elif period == 'week':
+        first = day - timedelta(days=day.weekday())
+        last = first + timedelta(days=7)
+    elif period == 'month':
+        first = day.replace(day=1)
+        last = (first + timedelta(days=32)).replace(day=1)
+    elif period == 'year':
+        first, last = date(day.year, 1, 1), date(day.year + 1, 1, 1)
+    else:
+        raise ValueError('period')
+    return first, last
+
+
+def number(value):
+    return type(value) in (int, float) and math.isfinite(value)
+
+
+def delta(a, b, key):
+    x, y = a.get(key), b.get(key)
+    return round(y-x, 1) if number(x) and number(y) and y >= x >= 0 else None
+
+
+def mileage(a, b):
+    km = delta(a, b, 'odometer_km')
+    ev = delta(a, b, 'ev_lifetime_km')
+    ice = delta(a, b, 'ice_lifetime_km')
+    if km is None or ev is None or ice is None or abs(ev+ice-km) > .21 or (km>0 and not ev+ice):
+        ev = ice = None
+    return dict(km=km, ev=ev, ice=ice)
+
+
+def replenishments(rows, key, kind):
+    # Combine small increments while stationary. A large change across a blind
+    # interval is only a candidate and its timestamp is an interval, not a stop.
+    found = []
+    start = peak = None
+    def finish():
+        if peak and start and peak[key]-start[key] >= 5:
+            found.append(dict(kind=kind, start=start['time'], end=peak['time'],
+                              before=start[key], after=peak[key], sample_id=peak['sample_id']))
+    for row in rows:
+        v = row.get(key)
+        if not number(v) or not 0 <= v <= 100 or not number(row.get('odometer_km')):
+            finish()
+            start = peak = None
+            continue
+        if start is not None:
+            dist = delta(start, row, 'odometer_km')
+            elapsed = row['time'] - peak['time']
+            # Allow a little driving to/from an offline garage, never a long drive.
+            limit = 10 if elapsed >= GAP and peak is start else .5
+            if dist is not None and dist <= limit and v >= peak[key] and row['time']>peak['time']:
+                if v > peak[key]:
+                    peak = row
+                elif peak is start:
+                    start = peak = row
+                continue
+            finish()
+        start = peak = row
+    finish()
+    return found
+
+
+def summarize(rows, parked, off, previous=None):
+    observed = [r for r in rows if number(r.get('odometer_km'))]
+    trips = []
+    begin = last = None
+    broken = False
+    def finish():
+        if begin is not None and last is not None:
+            a, b = observed[begin], observed[last]
+            # P may be reported in a separate packet just after the last odometer increase.
+            parked_at_end = b['sample_id'] in parked
+            for j in range(last+1,len(observed)):
+                r=observed[j]
+                if r['time']-b['time']>=PARK_PAUSE or r['odometer_km']!=b['odometer_km']:
+                    break
+                if bisect_right(off,b['time'])<bisect_right(off,r['time']):
+                    break
+                if r['sample_id'] in parked:
+                    parked_at_end=True
+                    break
+            trips.append(dict(start=a['time'], end=b['time'], first_id=a['sample_id'],
+                              last_id=b['sample_id'], count=last-begin+1,
+                              parked=parked_at_end, soc=[a.get('soc_pct'),b.get('soc_pct')],
+                              fuel=[a.get('fuel_pct'),b.get('fuel_pct')], **mileage(a,b)))
+    for i in range(1,len(observed)):
+        a, b = observed[i-1], observed[i]
+        dt = b['time'] - a['time']
+        distance = delta(a,b,'odometer_km')
+        if distance is None or distance > max(dt,0)*260/3600+.3 or (dt<=0 and distance>0):
+            broken = True
+            finish()
+            begin = last = None
+            continue
+        stop = bisect_right(off, a['time']) < bisect_right(off, b['time'])
+        if dt > GAP or stop:
+            finish()
+            begin = last = None
+            continue
+        if not distance:
+            continue
+        if last is not None:
+            pause = a['time'] - observed[last]['time']
+            parked_since = any(observed[j]['sample_id'] in parked for j in range(last,i))
+            if pause >= (PARK_PAUSE if parked_since else GAP):
+                finish()
+                begin = last = None
+        if begin is None:
+            begin = i-1
+        last = i
+    finish()
+    total = mileage(observed[0],observed[-1]) if len(observed)>1 and not broken else dict(km=None,ev=None,ice=None)
+    covered = round(sum(t['km'] for t in trips),1)
+    total['unassigned'] = round(max(0,total['km']-covered),1) if total['km'] is not None else None
+    # An overnight charge belongs to the day it was first observed.
+    levels = [previous, *rows] if previous else rows
+    fills = replenishments(levels,'soc_pct','charge') + replenishments(levels,'fuel_pct','fuel')
+    return dict(total=total, count=len(rows), broken=broken, trips=trips[::-1],
+                first=observed[0]['time'] if observed else None, last=observed[-1]['time'] if observed else None,
+                fills=sorted(fills,key=lambda f:f['end'],reverse=True))
+
+
+def consumption(sample):
+    # Mirror the two trip counters in signal-guide.js. Ignore sentinels and empty packets.
+    rates = {}
+    for s in sample.get('signals',[]):
+        if s.get('source')!='property' or s.get('area')!=0 or s.get('status')!='ok':
+            continue
+        a = s.get('value')
+        if not isinstance(a,list) or len(a)<=12 or type(a[12]) is not int or not any(number(v) and v>0 for v in a):
+            continue
+        if s.get('key')=='ID_ENERGY_VEHICLE_FUEL_STATUS' and 0<=a[12]<=500:
+            rates['liters'] = a[12]/10
+        if s.get('key')=='ID_ENERGY_VEHICLE_CNSE_STATUS' and 0<=a[12]<=1000:
+            rates['kwh'] = round(a[12]/10-50,1)
+    return rates
+
+
+def trip_counters(sample):
+    """EnergyManager.calTripEnergyConsumption: slots 0 and 2, in tenths."""
+    counters={}
+    for s in sample.get('signals',[]):
+        if (s.get('source')!='property' or type(s.get('area')) is not int
+                or s['area']!=0 or s.get('status')!='ok'):
+            continue
+        if s.get('key')=='ID_ENERGY_VEHICLE_FUEL_STATUS':
+            name,size='fuel',28
+        elif s.get('key')=='ID_ENERGY_VEHICLE_CNSE_STATUS':
+            name,size='energy',24
+        else:
+            continue
+        a=s.get('value')
+        if not isinstance(a,list) or len(a)!=size or not any(type(v) is int and v>0 for v in a):
+            continue
+        pair=(a[0],a[2])
+        if all(type(v) is int and 0<=v<4294967294 and v not in (65535,16777215,2147483647) for v in pair):
+            counters[name]=pair
+    return counters
+
+
+def trip_usage(start,end):
+    usage={}
+    for name in ('fuel','energy'):
+        if name not in start or name not in end:
+            continue
+        drive,aux=(b-a for a,b in zip(start[name],end[name]))
+        # Net traction energy can fall while the onboard generator is operating.
+        # Fuel and accessory counters must be monotone. Reject reset packets.
+        if aux<0 or (name=='fuel' and drive<0) or (name=='energy' and end[name][0]==0<start[name][0]):
+            continue
+        usage[name+'_delta']=(drive+aux)/10
+        if name=='energy':
+            usage.update(drive_kwh=drive/10,aux_kwh=aux/10)
+    return usage
+
+
+def report(query, device, day, period):
+    first, last = calendar_bounds(day,period)
+    start, end = [datetime.combine(d,datetime.min.time(),tzinfo=timezone.utc).timestamp() for d in (first,last)]
+    args = (device,start,end)
+    samples = query('SELECT sample_id,captured,metrics FROM samples WHERE device=? AND captured>=? AND captured<? ORDER BY captured,id',args)
+    rows = [dict(json.loads(r['metrics']),time=r['captured'],sample_id=r['sample_id']) for r in samples]
+    events = query("SELECT kind,sample_id,observed FROM messages WHERE device=? AND observed>=? AND observed<? AND kind IN ('parked','vehicle_off') ORDER BY observed",args)
+    prior = query('SELECT sample_id,captured,metrics FROM samples WHERE device=? AND captured<? ORDER BY captured DESC,id DESC LIMIT 1',(device,start)) if rows else []
+    previous = dict(json.loads(prior[0]['metrics']),time=prior[0]['captured'],sample_id=prior[0]['sample_id']) if prior else None
+    data = summarize(rows,{e['sample_id'] for e in events if e['kind']=='parked'},
+                     [e['observed'] for e in events if e['kind']=='vehicle_off'], previous)
+    # Look up only the two endpoint packets per trip.
+    by_id = {t['last_id']:t for t in data['trips']}
+    counters = {}
+    ids = list(dict.fromkeys(sid for t in data['trips'] for sid in (t['first_id'],t['last_id'])))
+    for i in range(0,len(ids),24):
+        batch = ids[i:i+24]
+        for r in query('SELECT sample_id,raw FROM samples WHERE device=? AND sample_id IN ('+
+                       ','.join('?' for _ in batch)+')',(device,*batch)):
+            sid=r['sample_id']
+            sample=json.loads(r['raw'])
+            counters[sid]=trip_counters(sample)
+            if sid in by_id:
+                by_id[sid].update(consumption(sample))
+    for trip in data['trips']:
+        trip.update(trip_usage(counters.get(trip['first_id'],{}),counters.get(trip['last_id'],{})))
+    return dict(data, start=first.isoformat(), end=(last-timedelta(days=1)).isoformat(),
+                previous=(first-timedelta(days=1)).isoformat(), following=last.isoformat())

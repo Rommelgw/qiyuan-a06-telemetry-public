@@ -1,0 +1,15 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert'),path=require('path');
+const root=path.join(__dirname,'..'),code=fs.readFileSync(root+'/assets/startup-guide.js','utf8');
+assert.equal(code,fs.readFileSync(root+'/server/qiyuan/static/startup-guide.js','utf8'));
+assert(fs.readFileSync(root+'/assets/dashboard.html','utf8').includes('<!-- STARTUP_GUIDE_START -->\n<script>\n'+code+'\n</script>\n<!-- STARTUP_GUIDE_END -->'));
+const ctx=vm.createContext({});vm.runInContext(code,ctx);
+const render=d=>ctx.StartupGuide.render(d),base={checked_at:'2024-01-01T10:02:00Z',window_start:'2024-01-01T10:00:00Z',events:[],sources:[{package_name:'org.qiyuan.community.telemetry',status:'permission_denied',limited:false}]};
+assert(render(null).includes('ещё не получена'));
+assert(render(base).includes('Проверка приложения недоступна'));assert(!render(base).includes('сбоев не найдено'));
+const checked={...base,sources:[{...base.sources[0],status:'checked'}]};assert(render(checked).includes('В доступной истории сбоев не найдено'));
+const limited=render({...checked,truncated:true,sources:[{...checked.sources[0],package_name:'org.qiyuan.community.telemetry',limited:true}]});
+assert(limited.includes('часть записей')&&limited.includes('A06 Телеметрия')&&!limited.includes('предел истории'));
+for(const status of ['permission_denied','not_installed','unsupported'])assert(!render({...base,sources:[{...base.sources[0],status}]}).includes('A06 Телеметрия'));
+const bad={...checked,events:[{package_name:'<img src=x onerror=alert(1)>',process_name:'<script>evil</script>',time:'invalid',kind:'crash'}]};
+assert(!render(bad).includes('<script>'));assert(!render(bad).includes('<img'));assert(render(bad).includes('аварийно'));
+console.log('Startup presentation: identical copies, inaccessible != clean, bounded-history caveat, invalid dates and escaping passed.');

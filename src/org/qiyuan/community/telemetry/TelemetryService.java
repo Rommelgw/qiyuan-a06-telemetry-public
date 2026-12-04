@@ -1,0 +1,252 @@
+package org.qiyuan.community.telemetry;
+import android.app.*;
+import android.content.*;
+import android.content.pm.ServiceInfo;
+import android.os.*;
+import org.json.*;
+
+/** Single owner for manual/automatic reads. Lives in foreground only while user enabled polling. */
+public final class TelemetryService extends Service {
+    static final String RESTORE="org.qiyuan.community.telemetry.RESTORE",START="org.qiyuan.community.telemetry.START_AUTO",STOP="org.qiyuan.community.telemetry.STOP_AUTO";
+    interface Observer {void changed(String snapshot,String state);void progress(int n,int total);}
+    final class LocalBinder extends Binder {TelemetryService service(){return TelemetryService.this;}}
+    private final Handler main=new Handler(Looper.getMainLooper());
+    private final LocalBinder binder=new LocalBinder();private Observer observer;
+    private TelemetryUploader uploader;private final String bootSession=java.util.UUID.randomUUID().toString();private String driveSession=java.util.UUID.randomUUID().toString(),nextEvent="resume";private long eventSequence;private int powerState=-1;private boolean seenPower,powered;
+    private LocationSampler location;private Messenger capture;private boolean captureBound,busy,automatic,locationEnabled;
+    private int interval=5,request;private long cycleStarted,lastCaptureEnd;private JSONObject snapshot, lastAutomaticSnapshot;
+    private String message="Автоопрос выключен";private boolean cycleAutomatic;
+    private boolean armed,watchBound;private final IgnitionGate ignition=new IgnitionGate();private Messenger watcher;private int watchTicket;
+    private final ParkPolicy parking=new ParkPolicy();private boolean cyclePark;
+    private final StartupPolicy startup=new StartupPolicy();private StartupDiagnostics diagnostics;
+    private JSONObject startupReport;private boolean diagnosticsBusy,startupSent;private long startupWindow;private int diagnosticsTicket;
+    private void resetStartup(){startup.reset();startupReport=null;startupSent=false;startupWindow=0;cancelDiagnostics();}
+    private void cancelDiagnostics(){diagnosticsTicket++;diagnosticsBusy=false;if(diagnostics!=null)diagnostics.cancel();}
+    private final Runnable resumeCheck=()->refreshPower();
+    private final Messenger powerReplies=new Messenger(new Handler(Looper.getMainLooper()){
+        public void handleMessage(Message msg){
+            if(!armed||!watchBound||msg.getData().getInt("ticket",-1)!=watchTicket)return;
+            if(msg.what==PowerWatchService.GEAR){
+                if(!powered||!ignition.allows()||!awake()){parking.reset();return;}
+                if(parking.update(msg.arg1)&&automatic)schedule();return;
+            }
+            if(msg.what==PowerWatchService.GEAR_UNKNOWN){parking.reset();return;}
+            if(msg.what==PowerWatchService.STATE){
+                int value=msg.arg1;boolean wasPowered=powered;powerState=value;ignition.update(value);
+                if(PollPolicy.ignitionOn(value)){
+                    if(!powered){resetStartup();snapshot=null;lastAutomaticSnapshot=null;nextEvent=seenPower?"vehicle_on":"resume";driveSession=java.util.UUID.randomUUID().toString();}powered=true;seenPower=true;startup.on(SystemClock.elapsedRealtime());if(startupWindow==0)startupWindow=Math.max(System.currentTimeMillis()-SystemClock.elapsedRealtime(),System.currentTimeMillis()-120000);
+                    if(ignition.allows()&&awake())activate();
+                }else{
+                    boolean off=value==1||value==2||value==3;
+                    if(wasPowered||automatic||!off)pauseCollection(off?"Автомобиль выключен · ожидание следующего включения":"Статус питания неизвестен · сбор приостановлен");
+                    if(off){powered=false;seenPower=true;if(wasPowered&&awake())sendEvent("vehicle_off",3000);resetStartup();}
+                }
+            }else{ignition.invalidate();pauseCollection("Статус питания недоступен · сбор приостановлен");}
+        }
+    });
+    private final ServiceConnection powerConnection=new ServiceConnection(){
+        public void onServiceConnected(ComponentName n,IBinder b){
+            if(!armed||!watchBound)return;watcher=new Messenger(b);
+            try{Message m=Message.obtain(null,PowerWatchService.WATCH);m.replyTo=powerReplies;Bundle args=new Bundle();args.putInt("ticket",watchTicket);m.setData(args);watcher.send(m);}
+            catch(RemoteException e){ignition.invalidate();pauseCollection("Не удалось подключить наблюдатель питания");}
+        }
+        public void onServiceDisconnected(ComponentName n){releaseWatcher();pauseCollection("Соединение со службой питания потеряно");}
+        public void onNullBinding(ComponentName n){releaseWatcher();pauseCollection("Наблюдатель питания недоступен");}
+        public void onBindingDied(ComponentName n){releaseWatcher();pauseCollection("Наблюдатель питания отключён");}
+    };
+    private void watchPower(){
+        if(watchBound)return;watchTicket++;
+        try{watchBound=bindService(new Intent(this,PowerWatchService.class),powerConnection,Context.BIND_AUTO_CREATE);if(!watchBound)pauseCollection("Не удалось наблюдать питание автомобиля");}
+        catch(RuntimeException e){pauseCollection("Нет доступа к состоянию зажигания");}
+    }
+    private void releaseWatcher(){parking.reset();watchTicket++;watcher=null;ignition.invalidate();if(watchBound){watchBound=false;try{unbindService(powerConnection);}catch(Exception ignored){}}}
+    private void refreshPower(){
+        if(!armed||!awake())return;
+        if(watcher==null){if(watchBound)releaseWatcher();main.postDelayed(()->{if(armed)watchPower();},750);return;}
+        try{watcher.send(Message.obtain(null,PowerWatchService.REFRESH));}catch(RemoteException e){ignition.invalidate();pauseCollection("Не удалось проверить питание");}
+    }
+    private void activate(){
+        if(!armed||automatic||!ignition.allows()||!awake())return;
+        automatic=true;message="Автомобиль включён · автоопрос работает";
+        try{promote();schedule();publish();}catch(RuntimeException e){automatic=false;message="Android не разрешил режим сбора";publish();}
+    }
+    private void pauseCollection(String why){
+        parking.reset();automatic=false;main.removeCallbacks(tick);cancelDiagnostics();if(!startupSent)startupReport=null;cancelRead();if(uploader!=null)uploader.cancel();message=why;
+        if(armed)try{promote();}catch(RuntimeException ignored){}
+        publish();
+    }
+    private final Runnable tick=()->beginAutomatic();
+    private void beginAutomatic(){
+        if(!automatic||!ignition.allows()||!awake())return;
+        if(!startupSent&&startup.remaining(SystemClock.elapsedRealtime())>0){schedule();return;}
+        if(!startupSent&&startupReport==null){
+            if(diagnosticsBusy)return;diagnosticsBusy=true;final int ticket=++diagnosticsTicket;
+            message="Проверяю ошибки запуска";publish();
+            diagnostics.collect(startupWindow,report->{
+                if(ticket!=diagnosticsTicket||!automatic||!ignition.allows()||!awake())return;
+                diagnosticsBusy=false;startupReport=report;publish();begin(true);
+            });return;
+        }
+        // Do not overlap an event upload with the previous bounded attempt.
+        if(parking.pending()&&startupSent&&uploader.busy()){main.removeCallbacks(tick);main.postDelayed(tick,1000);return;}
+        begin(true);
+    }
+    private final Runnable timeout=()->fail("Чтение остановлено по лимиту времени");
+    private final BroadcastReceiver sleepReceiver=new BroadcastReceiver(){public void onReceive(Context c,Intent i){
+        String action=i.getAction();
+        if(Intent.ACTION_SHUTDOWN.equals(action)){shutdownRuntime("Android выключается");return;}
+        if(!awake()){ignition.sleep();pauseCollection("Система спит · сбор и GPS остановлены");powered=false;resetStartup();return;}
+        // Screen state is only a trigger to re-check ignition, never proof that the car is off/on.
+        if(Intent.ACTION_SCREEN_ON.equals(action)||Intent.ACTION_SCREEN_OFF.equals(action)||PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED.equals(action)){
+            if(!Intent.ACTION_SCREEN_OFF.equals(action)){ignition.wake();pauseCollection("Проверяю питание после события системы");}
+            main.removeCallbacks(resumeCheck);main.postDelayed(resumeCheck,500);
+        }
+    }};
+    private final Messenger replies=new Messenger(new Handler(Looper.getMainLooper()){
+        public void handleMessage(Message msg){
+            if(!busy||msg.getData().getInt("request",-1)!=request)return;
+            if(msg.what==CaptureService.PROGRESS){if(observer!=null)observer.progress(msg.arg1,msg.arg2);return;}
+            if(msg.what!=CaptureService.RESULT)return;
+            main.removeCallbacks(timeout);releaseCapture(false);lastCaptureEnd=SystemClock.elapsedRealtime();
+            final int ticket=request;
+            try{
+                JSONObject result=new JSONObject(msg.getData().getString("snapshot","{}"));
+                if(!"complete".equals(result.optString("status"))){fail(result.optString("error","Не удалось обновить данные"));return;}
+                // Allow the isolated process to finish before enabling the next manual refresh.
+                main.postDelayed(()->{
+                    if(!busy||ticket!=request)return;
+                    if(!awake()){pauseCollection("Система засыпает · сбор остановлен");return;}
+                    if(locationEnabled&&canLocate()&&(!cycleAutomatic||automatic)){
+                        location.sample(PollPolicy.locationInterval(interval,cycleAutomatic&&!startupSent,cyclePark),cycleAutomatic,()->awake()&&(!cycleAutomatic||(automatic&&ignition.allows())),point->{if(busy&&ticket==request){try{result.put("location",point);}catch(Exception ignored){}complete(result);}});
+                    }else{
+                        if(locationEnabled)try{result.put("location",location.result("Для координат при автозапуске разреши геолокацию «Всегда» в Android"));}catch(Exception ignored){}
+                        complete(result);
+                    }
+                },500);
+            }catch(Exception e){fail("Не удалось разобрать ответ читателя");}
+        }
+    });
+    private final ServiceConnection connection=new ServiceConnection(){
+        public void onServiceConnected(ComponentName name,IBinder b){
+            if(!busy||!awake()){releaseCapture(true);if(busy)pauseCollection("Система засыпает · сбор остановлен");return;}
+            capture=new Messenger(b);
+            try{Message m=Message.obtain(null,CaptureService.START);m.arg1=cycleAutomatic?1:0;m.replyTo=replies;Bundle args=new Bundle();args.putInt("request",request);m.setData(args);capture.send(m);}
+            catch(RemoteException e){fail("Связь с читателем прервана");}
+        }
+        public void onServiceDisconnected(ComponentName n){if(busy&&capture!=null)fail("Читатель завершился без ответа");}
+        public void onNullBinding(ComponentName n){fail("Читатель недоступен");}
+        public void onBindingDied(ComponentName n){fail("Соединение с читателем закрыто");}
+    };
+    @Override public void onCreate(){
+        super.onCreate();diagnostics=new StartupDiagnostics(this,main);location=new LocationSampler(this,main);uploader=new TelemetryUploader(this,main,this::publish);
+        interval=PollPolicy.minutes(getSharedPreferences("options",0).getInt("interval",PollPolicy.DEFAULT_MINUTES));
+        locationEnabled=getSharedPreferences("options",0).getBoolean("location",PollPolicy.DEFAULT_LOCATION);
+        IntentFilter f=new IntentFilter();f.addAction(Intent.ACTION_SCREEN_OFF);f.addAction(Intent.ACTION_SCREEN_ON);f.addAction(Intent.ACTION_SHUTDOWN);f.addAction(PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED);
+        if(Build.VERSION.SDK_INT>=33)registerReceiver(sleepReceiver,f,Context.RECEIVER_NOT_EXPORTED);else registerReceiver(sleepReceiver,f);
+        NotificationChannel channel=new NotificationChannel("polling","Фоновый опрос автомобиля",NotificationManager.IMPORTANCE_LOW);
+        channel.setSound(null,null);channel.enableVibration(false);getSystemService(NotificationManager.class).createNotificationChannel(channel);
+    }
+    @Override public IBinder onBind(Intent intent){return binder;}
+    @Override public boolean onUnbind(Intent intent){observer=null;if(!automatic)cancelRead();return true;}
+    @Override public int onStartCommand(Intent intent,int flags,int id){
+        String action=intent==null?RESTORE:intent.getAction();
+        if(STOP.equals(action)){stopPolling("Автозапуск выключен");return START_NOT_STICKY;}
+        if(!START.equals(action)&&!RESTORE.equals(action))return START_NOT_STICKY;
+        if(START.equals(action))getSharedPreferences("options",0).edit().putBoolean("auto_enabled",true).apply();
+        if(!getSharedPreferences("options",0).getBoolean("auto_enabled",PollPolicy.DEFAULT_AUTOSTART)){shutdownRuntime("Автозапуск выключен");return START_NOT_STICKY;}
+
+        armed=true;message="Ожидание состояния зажигания";
+        try{promote();watchPower();if(watcher!=null)refreshPower();publish();}
+        catch(RuntimeException e){shutdownRuntime("Android запретил автозапуск. Проверь разрешения приложения.");return START_NOT_STICKY;}
+        return START_STICKY;
+    }
+    void observe(Observer value){observer=value;refreshPermissions();}
+    void refreshPermissions(){
+        if(armed&&automatic&&locationEnabled){
+            try{promote();}catch(RuntimeException e){message="Проверь разрешения Android для фоновой геолокации";}
+        }
+        publish();
+    }
+    void unobserve(Observer value){if(observer==value)observer=null;}
+    boolean running(){return automatic;}
+    void manual(){begin(false);}
+    void cancel(){cancelRead();message="Обновление отменено";if(automatic)schedule();publish();}
+    void configure(int minutes,boolean coordinates){
+        interval=PollPolicy.minutes(minutes);locationEnabled=coordinates;
+        getSharedPreferences("options",0).edit().putInt("interval",interval).putBoolean("location",coordinates).apply();
+        // Changing location mode while a read is active must not leave a cancelled callback holding busy=true.
+        if(busy)cancelRead();
+        if(!coordinates){location.clear();snapshot=null;lastAutomaticSnapshot=null;}
+        if(armed){try{promote();if(automatic)schedule();}catch(RuntimeException e){stopPolling("Не удалось изменить режим фоновой службы");}}
+        publish();
+    }
+    private boolean awake(){PowerManager p=getSystemService(PowerManager.class);return p!=null&&!p.isDeviceIdleMode();}
+    private boolean canLocate(){return location.permitted()&&(observer!=null||checkSelfPermission(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED);}
+    private void begin(boolean auto){
+        if(busy||(auto&&(!automatic||!ignition.allows())))return;
+        if(auto&&!startupSent&&(startup.remaining(SystemClock.elapsedRealtime())>0||startupReport==null)){schedule();return;}
+        if(!awake()){pauseCollection("Система спит · сбор приостановлен");return;}
+        // Avoid rebinding to the :capture instance during its final 250-ms shutdown.
+        if(SystemClock.elapsedRealtime()-lastCaptureEnd<750){message="Читатель завершает предыдущий запрос";if(automatic){main.removeCallbacks(tick);main.postDelayed(tick,1000);}publish();return;}
+        main.removeCallbacks(tick);busy=true;cycleAutomatic=auto;cyclePark=auto&&startupSent&&parking.consume();
+        long now=SystemClock.elapsedRealtime();
+        // An extra parked capture preserves the regular cadence; a due one satisfies both triggers.
+        if(!cyclePark||PollPolicy.delay(interval,cycleStarted,now)<=1000)cycleStarted=now;
+        request++;
+        message=cyclePark?"Парковка · внеочередное обновление…":auto?"Автоматическое обновление…":"Обновление по кнопке…";publish();main.postDelayed(timeout,23000);
+        try{captureBound=bindService(new Intent(this,CaptureService.class),connection,Context.BIND_AUTO_CREATE);if(!captureBound)fail("Не удалось запустить читатель");}
+        catch(RuntimeException e){fail("Не удалось запустить читатель");}
+    }
+    private void complete(JSONObject result){
+        try{result.put("sample_id",java.util.UUID.randomUUID().toString());}catch(Exception ignored){}
+        snapshot=result;busy=false;message="Последний снимок получен";
+        if(cyclePark&&SystemClock.elapsedRealtime()-cycleStarted>=interval*60000L)cycleStarted=SystemClock.elapsedRealtime();
+        if(cycleAutomatic&&automatic){lastAutomaticSnapshot=result;if(!startupSent&&startupReport!=null)try{startupReport.put("telemetry_read_status","complete");}catch(JSONException ignored){}sendEvent(cyclePark?"parked":nextEvent,10000);if(!cyclePark){startupSent=true;nextEvent="periodic";}}
+        if(automatic)schedule();publish();
+    }
+    private void sendEvent(String kind,int deadline){sendEvent(kind,deadline,lastAutomaticSnapshot);}
+    private void sendEvent(String kind,int deadline,JSONObject sample){
+        if(uploader==null||!uploader.enabled())return;
+        try{JSONObject event=new JSONObject().put("schema_version",1).put("app_version",AppVersion.read(this)).put("boot_session_id",bootSession).put("session_id",driveSession).put("event_seq",++eventSequence).put("event_kind",kind).put("observed_at",java.time.Instant.now().toString()).put("observed_elapsed_ms",SystemClock.elapsedRealtime()).put("ignition",powerState).put("interval_seconds",interval*60).put("sample",sample==null?JSONObject.NULL:new JSONObject(sample.toString()));if(!startupSent&&!"vehicle_off".equals(kind)&&startupReport!=null)event.put("startup_diagnostics",new JSONObject(startupReport.toString()));uploader.send(event,deadline);}catch(Exception ignored){}
+    }
+    void configureUpload(String address,boolean enabled)throws Exception{uploader.configure(address,enabled);}
+    void exportIdentity(java.util.function.Consumer<String> callback){uploader.export(callback);}
+
+    private void fail(String reason){boolean wasAutomatic=automatic,sendFailure=false;
+        if(cycleAutomatic&&automatic&&!startupSent&&startupReport!=null&&ignition.allows()&&awake()){
+            try{startupReport.put("telemetry_read_status","failed");}catch(JSONException ignored){}
+            startupSent=true;sendFailure=true;
+        }
+        cancelRead();message=reason;if(wasAutomatic){ignition.invalidate();pauseCollection(reason);}else publish();
+        if(sendFailure){startupSent=false;sendEvent(nextEvent,10000,null);startupSent=true;nextEvent="periodic";}
+    }
+    private void schedule(){
+        main.removeCallbacks(tick);if(!automatic)return;
+        long now=SystemClock.elapsedRealtime(),delay=startupSent?PollPolicy.delay(interval,cycleStarted,now):startup.remaining(now);
+        if(startupSent&&parking.pending())delay=Math.min(delay,Math.max(1,750-(now-lastCaptureEnd)));
+        if(!startupSent&&delay>0)message="Первое автообновление через "+((delay+999)/1000)+" с · ожидание запуска систем";
+        main.postDelayed(tick,delay);
+    }
+    private void releaseCapture(boolean cancel){
+        if(cancel&&capture!=null)try{capture.send(Message.obtain(null,CaptureService.CANCEL));}catch(RemoteException ignored){}
+        capture=null;if(captureBound){captureBound=false;try{unbindService(connection);}catch(IllegalArgumentException ignored){}}
+    }
+    private void cancelRead(){request++;main.removeCallbacks(timeout);location.cancel();if(busy)lastCaptureEnd=SystemClock.elapsedRealtime();busy=false;releaseCapture(true);}
+    void stopPolling(String why){getSharedPreferences("options",0).edit().putBoolean("auto_enabled",false).apply();shutdownRuntime(why);}
+    private void shutdownRuntime(String why){resetStartup();armed=false;automatic=false;main.removeCallbacks(tick);main.removeCallbacks(resumeCheck);cancelRead();if(uploader!=null)uploader.cancel();releaseWatcher();message=why;stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();publish();}
+    private void promote(){
+        Intent open=new Intent(this,MainActivity.class);
+        PendingIntent content=PendingIntent.getActivity(this,1,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent stop=PendingIntent.getService(this,2,new Intent(this,TelemetryService.class).setAction(STOP),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        Notification n=new Notification.Builder(this,"polling").setSmallIcon(R.drawable.ic_status).setContentTitle(automatic?"A06 · опрос раз в "+interval+" мин":"A06 · ожидание включения автомобиля")
+            .setContentText(automatic?"Сбор включён · без истории":"Сбор и GPS выключены · ожидание событий питания").setContentIntent(content).setOngoing(true).setOnlyAlertOnce(true)
+            .addAction(new Notification.Action.Builder(null,"Остановить",stop).build()).build();
+        int type=Build.VERSION.SDK_INT>=34?ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE:0;
+        if(automatic&&locationEnabled&&canLocate())type|=ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION;
+        startForeground(13,n,type);
+    }
+    String state(){JSONObject s=new JSONObject();try{s.put("automatic",armed).put("collecting",automatic).put("autostart_enabled",getSharedPreferences("options",0).getBoolean("auto_enabled",PollPolicy.DEFAULT_AUTOSTART)).put("background_location_permission",checkSelfPermission(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED).put("busy",busy).put("interval",interval).put("location_enabled",locationEnabled)
+        .put("startup_diagnostics",startupReport==null?JSONObject.NULL:startupReport).put("startup_wait_seconds",automatic&&!startupSent?(startup.remaining(SystemClock.elapsedRealtime())+999)/1000:0).put("diagnostics_busy",diagnosticsBusy).put("upload",uploader.state()).put("location_permission",location.permitted()).put("location_minutes",interval).put("message",message);}catch(Exception ignored){}return s.toString();}
+    private void publish(){if(observer!=null)observer.changed(snapshot==null?null:snapshot.toString(),state());}
+    @Override public void onDestroy(){if(diagnostics!=null)diagnostics.close();armed=false;automatic=false;releaseWatcher();main.removeCallbacksAndMessages(null);cancelRead();if(uploader!=null)uploader.close();location.clear();observer=null;try{unregisterReceiver(sleepReceiver);}catch(Exception ignored){}super.onDestroy();}
+}
