@@ -45,7 +45,7 @@ for forbidden in ['setHostnameVerifier','TrustAll','WorkManager','enqueueUniqueW
  assert forbidden not in java
 
 manual=[r for r in rows if r.get('manual_only')]
-assert len(manual)==150 and len(rows)-len(manual)==90
+assert len(manual)==151 and len(rows)-len(manual)==89
 assert all(r['key'] not in ('ID_DRIVE_TOTAL_MILE_VALUE','ID_DRIVE_REEV_TOTAL_MILE_VALUE','ID_WINDOW_POSITION','ID_DOOR_OPEN_STATUS','ID_AC_TMP_VALUE') for r in manual)
 expected={'WINDSHIELD_WIPERS_STATE':{1,2},'HVAC_FAN_DIRECTION':{1,32},'WINDOW_MOVE':{16}}
 expected.update({'ID_OTHER_WIRELESS_CHARGE_FEED_BACK':{2},'ID_WINDOW_KEY_LOCK_STATUS':{16,64,256,1024}})
@@ -82,12 +82,12 @@ for key in (
     'ID_LIGHT_TURN_STATUS', 'ID_LIGHT_SRV_RESP_STATUS', 'ID_ADAS_FM_IACC_SWITCH', 'ID_ADAS_CRUISE_STATUS',
 ):
     expected[key]={0}
-expected.update({'ID_TRAIL_MODE':{0}, 'ID_WINDOW_LOCK_STATUS':{1,65536}})
+expected.update({'ID_OTHER_TANK_TURN_SWITCH':{0}, 'ID_TRAIL_MODE':{0}, 'ID_WINDOW_LOCK_STATUS':{1,65536}})
 automatic={(r['key'],r['area']) for r in rows if not r.get('manual_only')}
 assert {
     ('ID_OTHER_WIRELS_CHARGE_STATUS',1), ('ID_OTHER_WIRELESS_CHARGE_FEED_BACK',1),
     ('ID_DOOR_KEY_SET_STATUS',0), ('ID_DOOR_CHILD_LOCK_STATUS',16),
-    ('ID_LIGHT_POSNLI_STATUS',0), ('ID_DRIVE_CST_MODE_SWITCH',0), ('ID_OTHER_TANK_TURN_SWITCH',0),
+    ('ID_LIGHT_POSNLI_STATUS',0), ('ID_DRIVE_CST_MODE_SWITCH',0), ('ID_ESC_SWITCH',0),
     *(('ID_WINDOW_LOCK_STATUS',area) for area in (0,64,256,1024)),
     ('ID_OTHER_FMHCFG_STATUS',0), ('ID_OTHER_FMHCFG_TIME_VALUE',0), ('ID_DRIVE_HDC_FUNC_STATE',0),
     ('ID_WIPER_HARD_REPAIR_STATUS',0),
@@ -114,7 +114,7 @@ assert 'read(getApplicationContext(),automatic,' in (root/'src/org/qiyuan/commun
 location=(root/'src/org/qiyuan/community/telemetry/LocationSampler.java').read_text()
 assert 'main.removeCallbacks(scheduledStart)' in location and 'signal.cancel()' in location
 assert 'main.postDelayed(deadline,30000)' in location and 'setDurationMillis(30000)' in location
-print('Auto mode excludes 150 exact property zones + 5 virtual getters; full manual catalog retained; queued/active location cancellation present')
+print('Auto mode excludes 151 exact property zones + 5 virtual getters; full manual catalog retained; queued/active location cancellation present')
 
 for pid in (1078281728,1100493312,1074888960):
  assert {x["area"] for x in rows if x["id"]==pid}=={1,4,16,64}

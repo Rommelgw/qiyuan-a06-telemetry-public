@@ -417,6 +417,8 @@ function cableRead(codes){
  return n=>n===0?{text:'Не обнаружен',unit:'',connected:false}
   :codes.includes(n)?{text:'Подключён',unit:'',connected:true}:null;
 }
+def('ID_ENERGY_BCU_PARAMS_STATUS[5]','property',[0],'До конца зарядки','Оценка автомобиля на момент снимка. Может измениться при изменении мощности или температуры.',(n,s)=>
+ s.id===1100154624&&s.timedCharge===true&&Number.isInteger(s.value)&&n>0&&n<8191?{text:String(n),unit:'мин',minutes:n}:null);
 definitions['part.charge_ac'].read=partRead('ID_ENERGY_BCU_STATUS',6,cableRead([1,2,3]));
 definitions['part.charge_dc'].read=partRead('ID_ENERGY_BCU_STATUS',7,cableRead([1,3,4]));
 definitions['part.charging_display'].read=partRead('ID_ENERGY_PTLAMP_STATUS',24,enumRead({0:'Нет активного статуса',1:'Разъём подключён',2:'Идёт быстрая зарядка',3:'Идёт медленная зарядка',4:'Разъём подключён',5:'Разъём подключён',7:'Идёт быстрая зарядка',8:'Ожидание зарядки по расписанию'}));
@@ -474,6 +476,8 @@ function expand(signals,manual=false){
  // Older versions included a rear wiper even on cars without one.
  signals=signals.filter(s=>s.source!=='property'||s.key!=='ID_WIPER_REAR_REPAIR_INFO');
  signals=mergeReady(signals);
+ const timedCharge=signals.some(s=>s.source==='property'&&s.key==='ID_ENERGY_PTLAMP_STATUS'&&s.area===0&&s.status==='ok'&&Array.isArray(s.value)&&[2,3].includes(s.value[24]));
+ signals=signals.map(s=>s.key==='ID_ENERGY_BCU_PARAMS_STATUS[5]'?{...s,timedCharge}:s);
  const primaryWarning=signals.find(s=>s.source==='meter'&&s.topic==='0x8001'&&s.key==='warn.warningidx'&&s.status==='ok');
  if(!manual)signals=signals.filter(s=>{
   if(primaryWarning&&s.source==='meter'&&s.topic==='0x8007'&&s.key==='warn.warningidx'&&s.status==='ok'&&s.value===primaryWarning.value)return false;

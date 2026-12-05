@@ -158,6 +158,12 @@ function renderSnapshot(metrics,signals,openDiagnostics){
  else if(ac||dc)strip.append(text('span','Кабель '+(ac?'AC':'DC')+' подключён','gear'));
  const redundant=(ac||dc)&&[1,4,5].includes(Number(chargeCode));
  if(charging.known&&Number(chargeCode)>0&&!redundant)strip.append(text('strong',charging.text,'on'));
+ const estimate=read('ID_ENERGY_BCU_PARAMS_STATUS[5]','property');
+ if(charging.known&&[2,3].includes(chargeCode)&&estimate.known){
+  const m=estimate.minutes,h=Math.floor(m/60),rest=m%60;
+  const duration=h?h+' ч'+(rest?' '+rest+' мин':''):m+' мин';
+  strip.append(text('strong','До конца зарядки · '+duration,'on'));
+ }
  for(const r of rows){
   if(r.state==='open'){
    const suffix=r.group==='doors'?' дверь':r.group==='windows'&&r.label!=='Люк'?' окно':'';

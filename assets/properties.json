@@ -1083,7 +1083,8 @@
     "area": 0,
     "key": "ID_OTHER_TANK_TURN_SWITCH",
     "getter": "GET_CST_COMFORT_PARKING_SWITCH_MODE",
-    "group": "drive"
+    "group": "drive",
+    "manual_only": true
   },
   {
     "id": 1074926592,

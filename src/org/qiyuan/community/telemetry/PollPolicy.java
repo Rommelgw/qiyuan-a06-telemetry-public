@@ -48,6 +48,17 @@ final class PollPolicy {
             "AD_SEAleftAlert", "AD_SEARightAlert", "AD_REWAlert", "AD_REBActive",
             "AD_AEBActive", "AD_FCTBActive", "AD_RCTBActive", "ADS_OAStatus");
 
+    // EnergyRecycleModel reads the BCU estimate only in PTLAMP states 2 and 3.
+    static boolean timedCharge(Object status) {
+        return Integer.valueOf(2).equals(status) || Integer.valueOf(3).equals(status);
+    }
+    static int remainingMinutes(Object packet) {
+        if (!(packet instanceof int[] || packet instanceof Integer[]) ||
+                java.lang.reflect.Array.getLength(packet) <= 5) return -1;
+        Object value = java.lang.reflect.Array.get(packet, 5);
+        // 8191 is the OEM unavailable sentinel. Never display zero as completion.
+        return value instanceof Integer && (int)value > 0 && (int)value < 8191 ? (int)value : -1;
+    }
     static boolean omitHoldActivity(boolean automatic, String key, int area) {
         return automatic && area == 0 && "ID_DRIVE_AUTO_HOLD_STATE".equals(key);
     }

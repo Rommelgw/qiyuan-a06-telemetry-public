@@ -238,6 +238,15 @@ for(const [ac,dc,code,expected] of [[0,0,0,''],[1,0,0,'Кабель AC подк�
  apply([prop('ID_ENERGY_BCU_STATUS',b),prop('ID_ENERGY_PTLAMP_STATUS',c)]);
  assert.equal(allText(element('snapshotFlags')).trim(),expected);
 }
+for(const [mode,minutes,expected] of [[3,46,'46 мин'],[2,60,'1 ч'],[3,125,'2 ч 5 мин'],[3,8191,''],[3,0,''],[3,-1,''],[3,'46',''],[3,2.5,''],[0,46,''],[8,46,''],[7,46,'']]){
+ const lamp=Array(40).fill(0);lamp[24]=mode;
+ const timer={...prop('ID_ENERGY_BCU_PARAMS_STATUS[5]',minutes),id:1100154624};
+ apply([prop('ID_ENERGY_PTLAMP_STATUS',lamp),timer]);
+ const label=allText(element('snapshotFlags'));
+ assert(expected?label.includes('До конца зарядки · '+expected):!label.includes('До конца зарядки'),label);
+ apply([prop('ID_ENERGY_PTLAMP_STATUS',lamp)]);
+ assert(!allText(element('snapshotFlags')).includes('До конца зарядки'));
+}
 apply([prop('ID_EV_CHARGE_PORT_OPEN',1)]);
 assert.equal(allText(element('snapshotFlags')).trim(),'Крышка зарядного порта открыта');
 for(const [value,label] of [[[1,1,1],'включён'],[[1,1,0],'включён'],[[1,0,null],'выключен']]){

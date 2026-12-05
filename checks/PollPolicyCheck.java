@@ -2,6 +2,11 @@ package org.qiyuan.community.telemetry;
 public final class PollPolicyCheck {
     static void check(boolean value){if(!value)throw new AssertionError();}
     public static void main(String[] args){
+        check(PollPolicy.timedCharge(2)&&PollPolicy.timedCharge(3));
+        for(Object x:new Object[]{null,"3",0,1,4,5,7,8,255})check(!PollPolicy.timedCharge(x));
+        check(PollPolicy.remainingMinutes(new Integer[]{0,0,0,0,0,46,125})==46);
+        check(PollPolicy.remainingMinutes(new int[]{0,0,0,0,0,61})==61);
+        for(Object x:new Object[]{null,0,new int[5],new Integer[6],new String[7],new int[6],new int[]{0,0,0,0,0,8191},new int[]{0,0,0,0,0,-255}})check(PollPolicy.remainingMinutes(x)==-1);
         check(PollPolicy.skipMeterField(true,"0x8001","fatel_fault_msg",""));
         check(PollPolicy.skipMeterField(true,"0x8001","fatel_fault_msg","  "));
         check(!PollPolicy.skipMeterField(false,"0x8001","fatel_fault_msg",""));
