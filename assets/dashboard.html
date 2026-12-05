@@ -27,8 +27,23 @@ details.metric>summary{list-style:none;cursor:pointer}details.metric .explanatio
 @media(max-width:960px){#content .overview .stateGrid{grid-template-columns:1fr}#content .overview .cards{grid-template-columns:repeat(2,minmax(0,1fr))}.overview .odo{grid-column:1/-1}}
 @media(max-width:560px){#content .overview .cards{grid-template-columns:1fr}}
 
+.overview .rangeBox{margin:14px 0;padding:18px 20px;border:1px solid var(--line);border-radius:20px;background:var(--panel);font-variant-numeric:tabular-nums}
+.rangeHead,.rangeCell,#rangeChoices{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.rangeHead{justify-content:space-between}.overview .rangeHead h2{font-size:20px;margin:0}
+#rangeChoices{gap:4px;padding:4px;background:#101722;border-radius:14px}
+#rangeChoices button{padding:10px 14px;min-height:42px;border:none;font-size:16px;border-radius:10px;color:var(--muted);background:transparent}
+#rangeChoices button[aria-pressed=true]{color:#14200d;background:var(--mint)}
+#rangeReadout{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0 10px}
+.rangeCell{display:grid;grid-template-columns:auto 1fr;gap:4px 18px;padding:14px 16px;border-radius:15px;background:#111a24;color:var(--mint)}
+.rangeCell+.rangeCell{color:var(--amber)}.rangeName{font-size:16px;font-weight:650;grid-column:1/-1}
+.rangeKm{font-size:clamp(25px,2.4vw,38px);font-weight:740;white-space:nowrap;letter-spacing:-.6px}.rangeKm small{font-size:17px}
+.rangeMeta,.rangeFoot,.rangeReason{font-size:15px;color:var(--muted);line-height:1.45}
+.rangeMeta>div:first-child{color:var(--white)}.rangeMeta span{color:var(--muted)}
+.rangeReason{grid-column:1/-1}.rangeFoot{font-size:14px}
+@media(max-width:1100px){.rangeCell{grid-template-columns:1fr}.overview .rangeBox{padding:14px}.rangeCell{padding:12px}}
+@media(max-width:680px){#rangeReadout{grid-template-columns:1fr}#rangeChoices button{padding:9px 7px;min-height:38px;font-size:14px}.rangeCell{gap:4px}.rangeHead{gap:8px}}
 </style>
-<div class="app"><aside class="side"><div class="brand"><b>A06<span> /</span></b><small>СОСТОЯНИЕ АВТОМОБИЛЯ</small></div><nav id="nav"></nav><div class="sidefoot"><span class="dot"></span>Телеметрия автомобиля<br>v0.19.31</div></aside><main class="main"><header><div><div class="eyebrow">QIYUAN A06</div><h1 id="heading">Состояние автомобиля</h1></div><div class="actions"><button class="secondary" id="settings" aria-controls="settingsPanels" aria-expanded="false">Настройки</button><button class="secondary" id="cancel" hidden>Отмена</button><button class="primary" id="refresh">↻ &nbsp; Обновить всё</button></div></header><div class="statusbar"><span id="status">Снимок ещё не получен</span><span id="count"></span></div><div class="progress" id="progress" hidden><i id="bar"></i></div><div class="error" id="error" role="status" hidden></div><div id="settingsPanels" hidden><details class="pollpanel" id="pollPanel"><summary>Автозапуск и координаты</summary><div class="pollcontrols"><label>Интервал <select id="pollInterval" aria-label="Интервал автоопроса"><option value="5">5 минут</option><option value="4">4 минуты</option><option value="3">3 минуты</option><option value="2">2 минуты</option></select></label><label><input type="checkbox" id="locationEnabled" checked>Получать координаты</label><button class="secondary" id="autoToggle" disabled>Загрузка…</button></div><button class="filterbutton" id="backgroundLocation">Разрешить координаты при автозапуске</button><p class="pollhint" id="backgroundLocationHint">Для координат без открытия приложения: разрешения Android → Местоположение → Разрешить в любом режиме.</p><p class="pollhint" id="serviceMessage">Проверяю состояние службы…</p><p class="pollhint">Первый автоматический снимок — через 2 минуты после включения. Ручное обновление — сразу. Сбор работает при включённом автомобиле и останавливается при выключении. После загрузки Android служба запускается автоматически, если это разрешает система. Если после сна опрос не возобновился, открой приложение. Выключение экрана само по себе не выключает сбор. Координаты — вместе с опросом, поиск до 30 секунд. История не сохраняется.</p></details><details class="pollpanel" id="uploadPanel"><summary>Отправка на домашний сервер</summary><p class="pollhint">По расписанию и при включении / выключении автомобиля. Неудачная отправка пропускается без очереди. Сначала зарегистрируй публичный ключ на сервере.</p><div class="pollcontrols"><label>HTTPS-адрес <input id="uploadEndpoint" type="url" placeholder="https://ingest.example.org/v1/ingest" style="min-width:240px;max-width:100%;color:inherit;background:var(--panel);border:1px solid var(--line);padding:12px;border-radius:8px"></label><label><input id="uploadEnabled" type="checkbox">Отправлять данные</label><button class="secondary" id="saveUpload">Сохранить</button><button class="secondary" id="identity">Скопировать публичный ключ</button></div><p id="uploadStatus" class="pollhint">Отправка выключена</p><pre id="publicIdentity" hidden style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details></div><div id="content"></div></main></div>
+<div class="app"><aside class="side"><div class="brand"><b>A06<span> /</span></b><small>СОСТОЯНИЕ АВТОМОБИЛЯ</small></div><nav id="nav"></nav><div class="sidefoot"><span class="dot"></span>Телеметрия автомобиля<br>v0.19.32</div></aside><main class="main"><header><div><div class="eyebrow">QIYUAN A06</div><h1 id="heading">Состояние автомобиля</h1></div><div class="actions"><button class="secondary" id="settings" aria-controls="settingsPanels" aria-expanded="false">Настройки</button><button class="secondary" id="cancel" hidden>Отмена</button><button class="primary" id="refresh">↻ &nbsp; Обновить всё</button></div></header><div class="statusbar"><span id="status">Снимок ещё не получен</span><span id="count"></span></div><div class="progress" id="progress" hidden><i id="bar"></i></div><div class="error" id="error" role="status" hidden></div><div id="settingsPanels" hidden><details class="pollpanel" id="pollPanel"><summary>Автозапуск и координаты</summary><div class="pollcontrols"><label>Интервал <select id="pollInterval" aria-label="Интервал автоопроса"><option value="5">5 минут</option><option value="4">4 минуты</option><option value="3">3 минуты</option><option value="2">2 минуты</option></select></label><label><input type="checkbox" id="locationEnabled" checked>Получать координаты</label><button class="secondary" id="autoToggle" disabled>Загрузка…</button></div><button class="filterbutton" id="backgroundLocation">Разрешить координаты при автозапуске</button><p class="pollhint" id="backgroundLocationHint">Для координат без открытия приложения: разрешения Android → Местоположение → Разрешить в любом режиме.</p><p class="pollhint" id="serviceMessage">Проверяю состояние службы…</p><p class="pollhint">Первый автоматический снимок — через 2 минуты после включения. Ручное обновление — сразу. Сбор работает при включённом автомобиле и останавливается при выключении. После загрузки Android служба запускается автоматически, если это разрешает система. Если после сна опрос не возобновился, открой приложение. Выключение экрана само по себе не выключает сбор. Координаты — вместе с опросом, поиск до 30 секунд. История не сохраняется.</p></details><details class="pollpanel" id="uploadPanel"><summary>Отправка на домашний сервер</summary><p class="pollhint">По расписанию и при включении / выключении автомобиля. Неудачная отправка пропускается без очереди. Сначала зарегистрируй публичный ключ на сервере.</p><div class="pollcontrols"><label>HTTPS-адрес <input id="uploadEndpoint" type="url" placeholder="https://ingest.example.org/v1/ingest" style="min-width:240px;max-width:100%;color:inherit;background:var(--panel);border:1px solid var(--line);padding:12px;border-radius:8px"></label><label><input id="uploadEnabled" type="checkbox">Отправлять данные</label><button class="secondary" id="saveUpload">Сохранить</button><button class="secondary" id="identity">Скопировать публичный ключ</button></div><p id="uploadStatus" class="pollhint">Отправка выключена</p><pre id="publicIdentity" hidden style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details></div><div id="content"></div></main></div>
 <!-- STARTUP_GUIDE_START -->
 <script>
 /* Shared display for bounded, metadata-only startup reports. */
@@ -1107,8 +1122,66 @@ function overviewMetrics(){
  m.ev_lifetime_km=lifetime(1).value;
  return m;
 }
+// RANGE_START: only numeric values from the visible Android activity, never the upload snapshot.
+let rangeData=null, rangeWindow=0, rangeExpiry;
+const rangeWindows=['10 км','25 км','50 км','Поездка'];
+function estimateRange(data,index){
+ const tank=data?.tank||[], energy=data?.battery?.[0];
+ const valid=(n,max)=>Number.isInteger(n)&&n>=0&&n<=max;
+ const pair=valid(tank[0],2046)&&valid(tank[1],2046)&&tank[0]+tank[1]===tank[4];
+ const liters=valid(tank[2],60)&&valid(tank[3],100)&&Math.abs(tank[2]-0.6*tank[3])<=2&&(tank[3]>0||pair&&tank[4]>0)?tank[2]:null;
+ const kwh=valid(energy,1000)&&energy>0?energy/10:null;
+ function estimate(electric,available,stock){
+  const raw=(electric?data?.electric:data?.fuel)?.[index];
+  const rate=valid(raw,electric?1000:500)?(raw-(electric?500:0))/10:null;
+  let reason='',km=null;
+  if(available==null)reason=electric?'Нет данных об энергии':'Нет данных о топливе';
+  else if(available===0)km=0;
+  else if(rate==null)reason='Нет среднего расхода';
+  else if(rate<0)reason='Батарея набирает заряд';
+  else if(rate===0)reason=electric?'Нет разряда':'Нет расхода бензина';
+  else if(100*available/rate>2046)reason='Слишком малый расход';
+  else km=Math.floor(100*available/rate+1e-8);
+  return {available,rate,km,reason,stock:pair?stock:null};
+ }
+ return [estimate(true,kwh,tank[1]),estimate(false,liters,tank[0])];
+}
+function rangePanel(){
+ return '<section class="rangeBox" aria-label="Прогноз запаса хода"><div class="rangeHead"><h2>Запас хода по расходу</h2><div id="rangeChoices">'+rangeWindows.map((s,i)=>'<button type="button" data-range="'+i+'" aria-pressed="'+(i===rangeWindow)+'">'+s+'</button>').join('')+'</div></div><div id="rangeReadout"></div><div class="rangeFoot">Оценка при сохранении расхода каждого источника. В гибридном режиме километры не складываются.</div></section>';
+}
+function paintRange(){
+ if(section!=='overview')return;
+ const box=document.getElementById('rangeReadout');if(!box)return;
+ const n=x=>x.toFixed(1).replace('.',',');
+ box.innerHTML=estimateRange(rangeData,rangeWindow).map(({available,rate,km,reason,stock},i)=>{
+  const unit=i?'л':'кВт·ч';
+  const reserve=available==null?'—':i?'≈ '+available:n(available);
+  return '<div class="rangeCell"><div class="rangeName">'+(i?'Бензин':'Электричество')+'</div><div class="rangeKm">'+(km==null?'—':'≈ '+km+' <small>км</small>')+'</div><div class="rangeMeta">'+
+   '<div>'+(reserve==='—'?'Остаток неизвестен':reserve+' '+unit)+'<span> · </span>'+(rate==null?'Нет расхода за период':n(rate)+' '+unit+'/100 км')+'</div>'+
+   '<div>'+(stock==null?'':'По приборке '+stock+' км')+'</div></div>'+
+   (reason?'<div class="rangeReason">'+(rangeData?reason:'Ожидание данных автомобиля')+'</div>':'')+'</div>';
+ }).join('');
+}
+function mountRange(){
+ const active=section==='overview';
+ window.VehicleActions?.rangeVisible?.(active);
+ if(!active){rangeData=null;return;}
+ document.querySelectorAll('[data-range]').forEach(b=>b.onclick=()=>{
+  rangeWindow=Number(b.dataset.range);
+  document.querySelectorAll('[data-range]').forEach(el=>el.setAttribute('aria-pressed',String(el===b)));
+  paintRange();
+ });
+ paintRange();
+}
+window.applyRange=data=>{
+ if(section!=='overview')return;
+ rangeData=data;paintRange();
+ if(typeof clearTimeout==='function')clearTimeout(rangeExpiry);
+ if(data&&typeof setTimeout==='function')rangeExpiry=setTimeout(()=>{rangeData=null;paintRange();},35000);
+};
+// RANGE_END
 function overview(){
- return '<div class="overview">'+locationPanel()+'<div id="snapshotFlags" aria-label="Состояние при замере"></div><div id="cards" class="cards"></div><div id="vehicleStates" class="stateGrid"></div></div>';
+ return '<div class="overview">'+locationPanel()+'<div id="snapshotFlags" aria-label="Состояние при замере"></div>'+rangePanel()+'<div id="cards" class="cards"></div><div id="vehicleStates" class="stateGrid"></div></div>';
 }
 
 const localWarnings={};
@@ -1135,6 +1208,7 @@ function list(){
  return `<div class="sectionhead"><h2>${groups.find(x=>x[0]===section)?.[1]||'Сигналы'}</h2><span class="badge" id="resultsCount"></span></div><p class="sub">${current?.read_mode==='manual'?'Полная диагностика включает дополнительные поля, доступные только в машине.':'Показания последнего обновления'}</p><div class="filters"><input class="search" id="search" type="search" placeholder="Найти показатель или исходное поле" value="${esc(query)}" aria-label="Поиск показаний"><button class="filterbutton ${technical?'on':''}" id="technical" aria-pressed="${technical}" ${codes||technical?'':'hidden'}>${technical?'✓ ':''}Исходные коды · ${codes}</button><button class="filterbutton ${missing?'on':''}" id="missing" aria-pressed="${missing}" ${unavailable||missing?'':'hidden'}>${missing?'✓ ':''}Недоступные · ${unavailable}</button></div><div class="signalgrid" id="signalgrid"></div>`;}
 function renderCards(){const rows=filtered();document.getElementById('resultsCount').textContent='Показано · '+rows.length;document.getElementById('signalgrid').innerHTML=rows.length?rows.map(signalCard).join(''):'<div class="nothing">'+(current?'Нет подходящих показаний. Измени поиск или фильтры.':'Сначала нажми «Обновить всё».')+'</div>';}
 function render(){if(current&&section!=='overview'&&section!=='all'&&section!=='startup'&&!signals().some(s=>s.group===section&&fieldReading(s).known))section='all';nav();if(!busy)document.getElementById('refresh').textContent=section==='all'?'Полная диагностика':'↻  Обновить всё';document.getElementById('heading').textContent=section==='overview'?'Состояние автомобиля':groups.find(g=>g[0]===section)[1];document.getElementById('content').innerHTML=section==='startup'?'<div class="overview"><section id="lampPanel" class="statePanel"></section></div><h2>Диагностика запуска</h2>'+StartupGuide.render(serviceState.startup_diagnostics):section==='overview'?overview():list();if(section==='startup')renderLampPanel(current?.signals||[]);
+ mountRange();
  if(section==='overview')renderSnapshot(overviewMetrics(),current?.signals||[],()=>{section='startup';query='';render();window.scrollTo(0,0)});
  if(section!=='overview'&&section!=='startup'){renderCards();document.getElementById('search').oninput=e=>{query=e.target.value;renderCards()};document.getElementById('technical').onclick=()=>{technical=!technical;render()};document.getElementById('missing').onclick=()=>{missing=!missing;render()};}}
 window.setBusy=v=>{busy=v;document.getElementById('refresh').disabled=v;document.getElementById('refresh').textContent=v?'Обновляю…':section==='all'?'Полная диагностика':'↻  Обновить всё';document.getElementById('cancel').hidden=!v;document.getElementById('progress').hidden=!v;if(v){document.getElementById('error').hidden=true;document.getElementById('bar').style.width='4%';document.getElementById('status').textContent=current?'Обновление… Ниже предыдущий снимок':'Получаю первый снимок…'}else restoreStatus();};

@@ -23,7 +23,23 @@ public final class MainActivity extends Activity {
         }
         public void onServiceDisconnected(ComponentName n){service=null;showError("Служба остановлена. Открой приложение снова.");}
     };
+    private LiveRange range;
+    private boolean resumed,overview;
+    private void updateRange(){
+        if(resumed&&overview){
+            if(range==null)try{
+                range=new LiveRange(getApplicationContext(),data->js("window.applyRange&&window.applyRange("+data+")"));
+            }catch(LinkageError|RuntimeException ignored){}
+        }else if(range!=null){
+            range.close();range=null;js("window.applyRange&&window.applyRange(null)");
+        }
+    }
+    @Override protected void onResume(){super.onResume();resumed=true;updateRange();}
+    @Override protected void onPause(){resumed=false;updateRange();super.onPause();}
     public final class Actions {
+        @JavascriptInterface public void rangeVisible(boolean active){
+            main.post(()->{overview=active;updateRange();});
+        }
         @JavascriptInterface public void upload(String address,boolean enabled){main.post(()->{if(visible&&service!=null)try{service.configureUpload(address,enabled);}catch(Exception e){showError("Нужен HTTPS-адрес с путём /v1/ingest без параметров");}});}
         @JavascriptInterface public void identity(){main.post(()->{if(visible&&service!=null)service.exportIdentity(value->{if(!visible)return;if(value==null){showError("Ключ недоступен или операция ещё выполняется");return;}android.content.ClipboardManager clipboard=getSystemService(android.content.ClipboardManager.class);clipboard.setPrimaryClip(android.content.ClipData.newPlainText("A06 public key",value));js("window.showIdentity("+JSONObject.quote(value)+")");});});}
 

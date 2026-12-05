@@ -289,3 +289,25 @@ assert(run("filtered().map(s=>signalCard(s)).join('')").includes('Исключа
 assert(run("filtered().map(s=>signalCard(s)).join('')").includes('Запирание при уходе'));
 run("section='all'");assert.equal(run("filtered().length"),3);
 run("technical=true");assert.equal(run("filtered().length"),4);
+
+// The range panel uses a separate live feed and must never mutate a snapshot.
+{
+ const live={battery:[233],tank:[649,159,28,47,808],electric:[700,650,600,784],fuel:[50,60,70,0]};
+ const calc=(data,i=0)=>run('estimateRange('+JSON.stringify(data)+','+i+')');
+ const [ev,gas]=calc(live);
+ assert.equal(ev.km,116);assert.equal(ev.stock,159);assert.equal(gas.km,560);assert.equal(gas.stock,649);
+ assert.equal(calc(live,1)[0].km,155);assert.equal(calc(live,2)[1].km,400);
+ assert.equal(calc(live,3)[0].km,82);assert.strictEqual(calc(live,3)[1].km,null);
+ for(const raw of [500,490,1023,65535,null,0,-255,'620',true,501])assert.strictEqual(calc({...live,electric:[raw]})[0].km,null);
+ for(const raw of [0,511,65535,null,-255,'65',true,1])assert.strictEqual(calc({...live,fuel:[raw]})[1].km,null);
+ for(const raw of [0,65535,null,-255,'233',false])assert.strictEqual(calc({...live,battery:[raw]})[0].km,null);
+ assert.strictEqual(calc({...live,tank:[649,159,59,47,808]})[1].km,null);
+ assert.strictEqual(calc({...live,tank:[0,0,0,0,0]})[1].km,null);
+ assert.strictEqual(calc(null)[0].km,null);
+ run("section='overview';window.applyRange("+JSON.stringify(live)+")");
+ assert(element('rangeReadout').innerHTML.includes('≈ 116 '));
+ assert(element('rangeReadout').innerHTML.includes('≈ 560 '));
+ run("window.applyRange(null)");
+ assert(!element('rangeReadout').innerHTML.includes('≈ 116 '));
+ console.log('Live range: EV and fuel units, windows, sensor gaps, regen, invalid inputs, reset OK');
+}
