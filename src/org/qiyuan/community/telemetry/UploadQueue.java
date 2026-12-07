@@ -98,7 +98,7 @@ final class UploadQueue extends SQLiteOpenHelper {
             }
 
             String jti = UUID.randomUUID().toString();
-            int boundedDeadline = Math.max(3000, Math.min(30000, deadlineMs));
+            int boundedDeadline = Math.max(10000, Math.min(30000, deadlineMs));
             ContentValues values = new ContentValues();
             values.put("jti", jti);
             values.put("payload", payload);
