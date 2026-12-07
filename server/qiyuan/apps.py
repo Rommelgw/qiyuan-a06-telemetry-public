@@ -53,7 +53,7 @@ class Rate:
     def allow(self,key):
         now=time.monotonic();q=self.times[key]
         while q and q[0]<now-60:q.popleft()
-        if len(q)>=10:return False
+        if len(q)>=30:return False
         q.append(now);return True
 
 def storage_health(path):
