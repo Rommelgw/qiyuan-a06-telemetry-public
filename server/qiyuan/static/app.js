@@ -523,7 +523,7 @@ window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setT
 // Calendar reports read all samples for the period, independent of chart selection.
 const utcDay=()=>new Date().toISOString().slice(0,10);
 const tripTime=(time,withDay=true)=>new Date(time*1000).toLocaleString('ru-RU',{
- timeZone:'UTC',...(withDay?{day:'2-digit',month:'short'}:{}),hour:'2-digit',minute:'2-digit'});
+ ...(withDay?{day:'2-digit',month:'short'}:{}),hour:'2-digit',minute:'2-digit'});
 const tripDateLabel=iso=>iso.split('-').reverse().join('.');
 const kmText=n=>n==null?'—':fmt(n)+' км';
 let tripPeriod='week',tripKind='trips',tripReport=null,tripTicket=0,tripRequest=null,tripLimit=15;
