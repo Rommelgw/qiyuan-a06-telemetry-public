@@ -186,6 +186,7 @@ def initialize(path):
                 payload['sample']=json.loads(sample['raw']) if sample else None
             db.execute('UPDATE messages SET payload_hash=? WHERE id=?',(digest(payload),row['id']))
         db.execute('PRAGMA user_version=2')
+        db.commit()
     finally:db.close()
 
 def save(path,p):
