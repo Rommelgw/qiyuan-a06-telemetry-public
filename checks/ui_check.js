@@ -128,6 +128,12 @@ run(`window.applyServiceState({automatic:true,busy:false,upload:{enabled:true,en
 assert.equal(nodes.get('uploadEnabled').checked,true);
 assert.equal(nodes.get('uploadEndpoint').value,'https://example.test/v1/ingest');
 assert(nodes.get('uploadStatus').textContent.includes('503'));
+run(`window.applyServiceState({automatic:true,busy:false,upload:{enabled:true,endpoint:'https://example.test/v1/ingest',status:'Передача накопленных данных…',queue_count:7,last_success:1796623200000}})`);
+assert.equal(nodes.get('uploadQueueCount').textContent,'7');
+assert(nodes.get('uploadLastSuccess').textContent.includes('2026'));
+run(`window.applyServiceState({automatic:true,busy:false,upload:{enabled:true,endpoint:'https://example.test/v1/ingest',status:'Синхронизация завершена',queue_count:0,last_success:0}})`);
+assert.equal(nodes.get('uploadQueueCount').textContent,'0');
+assert.equal(nodes.get('uploadLastSuccess').textContent,'Ещё не было');
 run(`window.showIdentity('<script>not executed</script>')`);
 assert.equal(nodes.get('publicIdentity').textContent,'<script>not executed</script>');
 console.log('Upload settings, failure status and public key text escaping checked.');
