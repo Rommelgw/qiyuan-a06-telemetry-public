@@ -65,7 +65,8 @@ final class UploadQueue extends SQLiteOpenHelper {
                 "payload_bytes INTEGER NOT NULL," +
                 "deadline_ms INTEGER NOT NULL," +
                 "attempts INTEGER NOT NULL DEFAULT 0," +
-                "last_error TEXT)");
+                "last_error TEXT," +
+                "last_attempt_at INTEGER)");
         db.execSQL("CREATE INDEX upload_queue_order ON upload_queue(_id)");
     }
 
@@ -130,18 +131,9 @@ final class UploadQueue extends SQLiteOpenHelper {
     synchronized void failed(long id, String reason) {
         String safe = reason == null ? "network_error" : reason;
         if (safe.length() > 160) safe = safe.substring(0, 160);
-        ContentValues values = new ContentValues();
-        values.put("attempts", "attempts + 1");
-        values.put("last_error", safe);
-        values.put("last_attempt_at", System.currentTimeMillis());
-        SQLiteDatabase db = getWritableDatabase();
-        // Keep retry metadata even across process restarts.
-        try {
-            db.execSQL("UPDATE upload_queue SET attempts=attempts+1,last_error=?,last_attempt_at=? WHERE _id=?",
-                    new Object[]{safe, System.currentTimeMillis(), id});
-        } catch (RuntimeException ignored) {
-            db.update("upload_queue", values, "_id=?", new String[]{Long.toString(id)});
-        }
+        getWritableDatabase().execSQL(
+                "UPDATE upload_queue SET attempts=attempts+1,last_error=?,last_attempt_at=? WHERE _id=?",
+                new Object[]{safe, System.currentTimeMillis(), id});
     }
 
     synchronized Stats stats() {
