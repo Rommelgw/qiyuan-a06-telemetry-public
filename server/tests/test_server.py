@@ -52,6 +52,25 @@ def test_bad_keys_and_body(setup):
     assert ingest.post('/v1/ingest?x=1',content=sign(p),headers={'Content-Type':'application/jose'}).status_code==400
     assert ingest.get('/v1/ingest').status_code==405
 
+def test_retry_accepts_same_queued_event_with_fresh_claims(setup):
+    db,kp,key,sign,ingest,view=setup
+    p=packet()
+    assert post(ingest,sign(p)).status_code==204
+    # A network response can be lost after the transaction commits. The
+    # uploader retries the stored event with a fresh 120-second JWS window.
+    retry=copy.deepcopy(p)
+    retry['iat']=int(time.time())
+    retry['exp']=retry['iat']+120
+    assert post(ingest,sign(retry)).status_code==204
+    # Also tolerate a fresh message ID for the same stable boot/sequence.
+    retry['jti']=uid()
+    retry['iat']=int(time.time())
+    retry['exp']=retry['iat']+120
+    assert post(ingest,sign(retry)).status_code==204
+    with connect(db,True) as c:
+        assert c.execute('SELECT count(*) FROM messages').fetchone()[0]==1
+        assert c.execute('SELECT count(*) FROM samples').fetchone()[0]==1
+
 def test_dedup_off_and_conflict(setup):
     db,kp,key,sign,ingest,view=setup;p=packet();assert post(ingest,sign(p)).status_code==204
     off=copy.deepcopy(p);off.update(jti=uid(),event_seq=2,event_kind='vehicle_off',ignition=2,observed_at=stamp())
@@ -76,7 +95,7 @@ def test_order_and_concurrent_replay(setup):
 
 def test_rate_and_history_limits(setup):
     db,kp,key,sign,ingest,view=setup
-    for _ in range(10):assert post(ingest,sign(packet())).status_code==204
+    for _ in range(30):assert post(ingest,sign(packet())).status_code==204
     assert post(ingest,sign(packet())).status_code==429
     now=time.time();r=view.get('/api/history',params={'device':'test-car','start':now-86400,'end':now+60,'points':10})
     assert r.status_code==200 and len(r.json())<=11
