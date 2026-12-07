@@ -48,7 +48,7 @@ final class TelemetryUploader {
     private volatile String status = "Отправка выключена";
     private volatile long lastSuccess;
     private DeviceIdentity identity;
-    private Runnable activeTimeout;
+    private volatile Runnable activeTimeout;
     private long retryDelayMs = 5000L; // worker thread only
     private long nextAllowedAt;        // worker thread only
 
@@ -174,7 +174,7 @@ final class TelemetryUploader {
     void send(JSONObject event, int deadlineMs) {
         if (!enabled() || closed) return;
         try {
-            UploadQueue.Item item = queue.enqueue(new JSONObject(event.toString()), deadlineMs);
+            queue.enqueue(new JSONObject(event.toString()), deadlineMs);
             UploadQueue.Stats stats = queue.stats();
             status = hasValidatedNetwork()
                     ? "Снимок в очереди · ожидает отправки: " + stats.count
