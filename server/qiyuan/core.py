@@ -13,6 +13,11 @@ def canonical(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False)
 
 def digest(value): return hashlib.sha256(canonical(value).encode()).hexdigest()
+
+def payload_digest(value):
+    # JWT transport claims change on a retry; the queued event itself does not.
+    return digest({k:v for k,v in value.items() if k not in ('jti','iat','exp')})
+
 def timestamp(value):
     if not isinstance(value,str) or len(value)>40: raise Invalid('timestamp')
     try:
@@ -138,12 +143,12 @@ def vehicle_states(sample):
 SCHEMA='''
 CREATE TABLE IF NOT EXISTS samples(id INTEGER PRIMARY KEY,device TEXT NOT NULL,sample_id TEXT NOT NULL,captured REAL NOT NULL,received REAL NOT NULL,raw TEXT NOT NULL,hash TEXT NOT NULL,metrics TEXT NOT NULL,UNIQUE(device,sample_id));
 CREATE INDEX IF NOT EXISTS samples_time ON samples(device,captured,id);
-CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY,device TEXT NOT NULL,message_id TEXT NOT NULL,received REAL NOT NULL,boot TEXT NOT NULL,seq INTEGER NOT NULL,kind TEXT NOT NULL,observed REAL NOT NULL,sample_id TEXT,hash TEXT NOT NULL,metadata TEXT NOT NULL,UNIQUE(device,message_id),UNIQUE(device,boot,seq));
+CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY,device TEXT NOT NULL,message_id TEXT NOT NULL,received REAL NOT NULL,boot TEXT NOT NULL,seq INTEGER NOT NULL,kind TEXT NOT NULL,observed REAL NOT NULL,sample_id TEXT,hash TEXT NOT NULL,metadata TEXT NOT NULL,payload_hash TEXT NOT NULL,UNIQUE(device,message_id),UNIQUE(device,boot,seq));
 CREATE INDEX IF NOT EXISTS messages_time ON messages(device,received,id);
 CREATE INDEX IF NOT EXISTS messages_startup ON messages(device,id) WHERE json_extract(metadata,'$.startup_diagnostics') IS NOT NULL;
 CREATE TABLE IF NOT EXISTS current_state(device TEXT PRIMARY KEY,boot TEXT NOT NULL,seq INTEGER NOT NULL,message_row INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS boots(device TEXT NOT NULL,boot TEXT NOT NULL,PRIMARY KEY(device,boot));
-PRAGMA user_version=1;
+PRAGMA user_version=2;
 '''
 
 def connect(path,readonly=False):
@@ -159,26 +164,51 @@ def initialize(path):
     Path(path).parent.mkdir(parents=True,exist_ok=True)
     db=connect(path)
     try:
-        if db.execute('PRAGMA user_version').fetchone()[0] not in (0,1): raise RuntimeError('Unsupported database version')
-        db.execute('PRAGMA journal_mode=DELETE'); db.executescript(SCHEMA)
+        version=db.execute('PRAGMA user_version').fetchone()[0]
+        if version not in (0,1,2): raise RuntimeError('Unsupported database version')
+        db.execute('PRAGMA journal_mode=DELETE')
+        db.executescript(SCHEMA)
+        columns={row['name'] for row in db.execute('PRAGMA table_info(messages)')}
+        if 'payload_hash' not in columns:
+            db.execute('ALTER TABLE messages ADD COLUMN payload_hash TEXT')
+        # Backfill the stable event hash for databases created before offline
+        # synchronization. Reconstruct the original sample from the samples table.
+        pending=db.execute('SELECT id,device,sample_id,metadata FROM messages WHERE payload_hash IS NULL').fetchall()
+        for row in pending:
+            payload=json.loads(row['metadata'])
+            for key in ('jti','iat','exp'):
+                payload.pop(key,None)
+            if row['sample_id'] is None:
+                payload['sample']=None
+            else:
+                sample=db.execute('SELECT raw FROM samples WHERE device=? AND sample_id=?',
+                                   (row['device'],row['sample_id'])).fetchone()
+                payload['sample']=json.loads(sample['raw']) if sample else None
+            db.execute('UPDATE messages SET payload_hash=? WHERE id=?',(digest(payload),row['id']))
+        db.execute('PRAGMA user_version=2')
     finally:db.close()
 
 def save(path,p):
-    dev=p['iss']; now=time.time(); h=digest(p); s=p.get('sample')
+    dev=p['iss']; now=time.time(); h=digest(p); stable=payload_digest(p); s=p.get('sample')
     db=connect(path)
     try:
         db.execute('BEGIN IMMEDIATE')
-        old=db.execute('SELECT hash FROM messages WHERE device=? AND message_id=?',(dev,p['jti'])).fetchone()
+        old=db.execute('SELECT hash,payload_hash FROM messages WHERE device=? AND message_id=?',(dev,p['jti'])).fetchone()
         if old:
-            if old['hash']!=h: raise Conflict('message ID reused')
-            return False
+            if (old['payload_hash'] or old['hash'])!=stable: raise Conflict('message ID reused')
+            db.commit(); return False
+        old=db.execute('SELECT payload_hash,hash FROM messages WHERE device=? AND boot=? AND seq=?',
+                       (dev,p['boot_session_id'],p['event_seq'])).fetchone()
+        if old:
+            if (old['payload_hash'] or old['hash'])!=stable: raise Conflict('sequence reused')
+            db.commit(); return False
         if s is not None:
             sh=digest(s)
             old=db.execute('SELECT hash FROM samples WHERE device=? AND sample_id=?',(dev,s['sample_id'])).fetchone()
             if old and old['hash']!=sh: raise Conflict('sample ID reused')
             db.execute('INSERT OR IGNORE INTO samples(device,sample_id,captured,received,raw,hash,metrics) VALUES(?,?,?,?,?,?,?)',(dev,s['sample_id'],timestamp(s['captured_at']),now,canonical(s),sh,canonical(metrics(s))))
         meta={k:v for k,v in p.items() if k!='sample'}
-        row=db.execute('INSERT INTO messages(device,message_id,received,boot,seq,kind,observed,sample_id,hash,metadata) VALUES(?,?,?,?,?,?,?,?,?,?)',(dev,p['jti'],now,p['boot_session_id'],p['event_seq'],p['event_kind'],timestamp(p['observed_at']),s['sample_id'] if s else None,h,canonical(meta)))
+        row=db.execute('INSERT INTO messages(device,message_id,received,boot,seq,kind,observed,sample_id,hash,metadata,payload_hash) VALUES(?,?,?,?,?,?,?,?,?,?,?)',(dev,p['jti'],now,p['boot_session_id'],p['event_seq'],p['event_kind'],timestamp(p['observed_at']),s['sample_id'] if s else None,h,canonical(meta),stable))
         current=db.execute('SELECT * FROM current_state WHERE device=?',(dev,)).fetchone()
         seen=db.execute('SELECT 1 FROM boots WHERE device=? AND boot=?',(dev,p['boot_session_id'])).fetchone()
         if current is None or (current['boot']==p['boot_session_id'] and current['seq']<p['event_seq']) or (current['boot']!=p['boot_session_id'] and seen is None):
