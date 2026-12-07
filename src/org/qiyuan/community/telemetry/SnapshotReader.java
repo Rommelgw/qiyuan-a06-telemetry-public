@@ -43,6 +43,9 @@ final class SnapshotReader {
             if(reply!=null)reply.writeNoException();return true;
         }
     };
+    private boolean primaryMeterPacketReceived(){
+        synchronized(lock){return packets.containsKey(0x8001);}
+    }
     interface Progress {void update(int done,int total);}
     void cancel(){cancelled.set(true);accepting=false;}
     JSONObject read(Context context,boolean automatic,Progress progress)throws Exception{
@@ -144,7 +147,14 @@ final class SnapshotReader {
                 for(int n=0;n<extra.length();n++)signals.put(extra.get(n));
             }
             report.put("property_reads",readCount).put("properties_planned",planned).put("manual_only_omitted",omitted);
-            while(!cancelled.get()&&attempted&&SystemClock.elapsedRealtime()<began+6000)Thread.sleep(100);
+            if(attempted){
+                long minimumEnd=began+6000L,maximumEnd=began+12000L;
+                while(!cancelled.get()){
+                    long now=SystemClock.elapsedRealtime();
+                    if(now>=maximumEnd||(now>=minimumEnd&&primaryMeterPacketReceived()))break;
+                    Thread.sleep(100);
+                }
+            }
         }catch(InterruptedException e){cancelled.set(true);Thread.currentThread().interrupt();}
         finally{
             accepting=false;
@@ -155,7 +165,11 @@ final class SnapshotReader {
             if(car!=null)try{car.disconnect();}catch(Exception e){issues.put("Отключение CarService: "+reason(e));}
         }
         synchronized(lock){
-            report.put("callbacks",callbacks).put("packet_types",packets.size()).put("dropped_packets",dropped);
+            JSONArray packetTopics=new JSONArray();
+            for(Integer type:packets.keySet())packetTopics.put(String.format(Locale.ROOT,"0x%04x",type));
+            report.put("packet_topics",packetTopics)
+                .put("callbacks",callbacks).put("packet_types",packets.size()).put("dropped_packets",dropped)
+                .put("meter_wait_ms",SystemClock.elapsedRealtime()-began);
             for(Map.Entry<Integer,String> packet:packets.entrySet()){
                 String topic=String.format(Locale.ROOT,"0x%04x",packet.getKey());
                 try{
