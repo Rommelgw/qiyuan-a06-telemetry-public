@@ -52,6 +52,36 @@ def test_bad_keys_and_body(setup):
     assert ingest.post('/v1/ingest?x=1',content=sign(p),headers={'Content-Type':'application/jose'}).status_code==400
     assert ingest.get('/v1/ingest').status_code==405
 
+def test_schema_v1_upgrade_backfills_retry_hash(tmp_path):
+    from qiyuan.core import SCHEMA,canonical,digest,metrics,timestamp,initialize
+    path=tmp_path/'legacy.db'
+    legacy_schema=SCHEMA.replace(',payload_hash TEXT NOT NULL','').replace('PRAGMA user_version=2;','PRAGMA user_version=1;')
+    raw=sqlite3.connect(path)
+    raw.executescript(legacy_schema)
+    raw.close()
+
+    p=packet()
+    sample=p['sample']
+    metadata={k:v for k,v in p.items() if k!='sample'}
+    with connect(path) as db:
+        db.execute('INSERT INTO samples(device,sample_id,captured,received,raw,hash,metrics) VALUES(?,?,?,?,?,?,?)',
+                   (p['iss'],sample['sample_id'],timestamp(sample['captured_at']),time.time(),
+                    canonical(sample),digest(sample),canonical(metrics(sample))))
+        db.execute('INSERT INTO messages(device,message_id,received,boot,seq,kind,observed,sample_id,hash,metadata) VALUES(?,?,?,?,?,?,?,?,?,?)',
+                   (p['iss'],p['jti'],time.time(),p['boot_session_id'],p['event_seq'],p['event_kind'],
+                    timestamp(p['observed_at']),sample['sample_id'],digest(p),canonical(metadata)))
+        db.commit()
+
+    initialize(path)
+    retry=copy.deepcopy(p)
+    retry['iat']=int(time.time())
+    retry['exp']=retry['iat']+120
+    assert save(path,retry) is False
+    with connect(path,True) as db:
+        assert db.execute('PRAGMA user_version').fetchone()[0]==2
+        assert db.execute('SELECT count(*) FROM messages').fetchone()[0]==1
+        assert db.execute('SELECT payload_hash FROM messages').fetchone()[0]
+
 def test_retry_accepts_same_queued_event_with_fresh_claims(setup):
     db,kp,key,sign,ingest,view=setup
     p=packet()
