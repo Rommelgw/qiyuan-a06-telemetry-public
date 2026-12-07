@@ -71,7 +71,7 @@ public final class TelemetryService extends Service {
         try{promote();schedule();publish();}catch(RuntimeException e){automatic=false;message="Android не разрешил режим сбора";publish();}
     }
     private void pauseCollection(String why){
-        parking.reset();automatic=false;main.removeCallbacks(tick);cancelDiagnostics();if(!startupSent)startupReport=null;cancelRead();if(uploader!=null)uploader.cancel();message=why;
+        parking.reset();automatic=false;main.removeCallbacks(tick);cancelDiagnostics();if(!startupSent)startupReport=null;cancelRead();message=why;
         if(armed)try{promote();}catch(RuntimeException ignored){}
         publish();
     }
