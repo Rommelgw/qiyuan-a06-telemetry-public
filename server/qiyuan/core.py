@@ -38,6 +38,23 @@ def bounds(value, low, high):
     except (ValueError,OverflowError): return None
     return n if math.isfinite(n) and low<=n<=high else None
 
+def validate_route_points(points, observed):
+    if not isinstance(points,list) or not 1<=len(points)<=24: raise Invalid('route_points')
+    previous=0.0; first=last=0.0
+    for point in points:
+        if not isinstance(point,dict) or set(point)!={'captured_at','latitude','longitude','accuracy_m','speed_kmh'}:
+            raise Invalid('route_point')
+        captured=timestamp(point.get('captured_at'))
+        lat=bounds(point.get('latitude'),-90,90)
+        lon=bounds(point.get('longitude'),-180,180)
+        accuracy=bounds(point.get('accuracy_m'),0.1,30)
+        speed=point.get('speed_kmh')
+        if speed is not None and bounds(speed,0,250) is None: raise Invalid('route_speed')
+        if None in (lat,lon,accuracy) or captured<=previous: raise Invalid('route_point')
+        if not first: first=captured
+        last=captured;previous=captured
+    if last-first>180 or abs(observed-last)>300: raise Invalid('route_time')
+
 def validate_tree(value, depth=0, count=None):
     count = [0] if count is None else count
     count[0]+=1
@@ -59,11 +76,11 @@ def validate(p):
     if p.get('schema_version')!=1: raise Invalid('version')
     for key in ('jti','boot_session_id','session_id'): identifier(p.get(key))
     if type(p.get('event_seq')) is not int or not 0<p['event_seq']<2**53: raise Invalid('sequence')
-    if p.get('event_kind') not in ('vehicle_on','vehicle_off','periodic','resume','parked'): raise Invalid('event')
+    if p.get('event_kind') not in ('vehicle_on','vehicle_off','periodic','resume','parked','route'): raise Invalid('event')
     if p.get('interval_seconds') not in (120,180,240,300): raise Invalid('interval')
     if type(p.get('ignition')) is not int: raise Invalid('ignition')
     if p['event_kind']=='vehicle_off' and p['ignition'] not in (1,2,3): raise Invalid('off')
-    if p['event_kind']!='vehicle_off' and p['ignition'] not in (4,5): raise Invalid('on')
+    if p['event_kind'] not in ('vehicle_off',) and p['ignition'] not in (4,5): raise Invalid('on')
     observed=timestamp(p.get('observed_at'))
     if 'startup_diagnostics' in p:
         from .diagnostics import validate_report
@@ -75,6 +92,11 @@ def validate(p):
         identifier(s.get('sample_id')); timestamp(s.get('captured_at'))
         if not isinstance(s.get('signals'),list) or len(s['signals'])>2048: raise Invalid('signals')
         if any(not isinstance(v,dict) for v in s['signals']): raise Invalid('signal')
+    if p['event_kind']=='route':
+        if s is not None: raise Invalid('route_sample')
+        validate_route_points(p.get('route_points'),observed)
+    elif 'route_points' in p:
+        raise Invalid('route_points')
     return p
 
 def metrics(sample):
@@ -145,6 +167,7 @@ CREATE TABLE IF NOT EXISTS samples(id INTEGER PRIMARY KEY,device TEXT NOT NULL,s
 CREATE INDEX IF NOT EXISTS samples_time ON samples(device,captured,id);
 CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY,device TEXT NOT NULL,message_id TEXT NOT NULL,received REAL NOT NULL,boot TEXT NOT NULL,seq INTEGER NOT NULL,kind TEXT NOT NULL,observed REAL NOT NULL,sample_id TEXT,hash TEXT NOT NULL,metadata TEXT NOT NULL,payload_hash TEXT NOT NULL,UNIQUE(device,message_id),UNIQUE(device,boot,seq));
 CREATE INDEX IF NOT EXISTS messages_time ON messages(device,received,id);
+CREATE INDEX IF NOT EXISTS messages_route_time ON messages(device,observed,id) WHERE kind='route';
 CREATE INDEX IF NOT EXISTS messages_startup ON messages(device,id) WHERE json_extract(metadata,'$.startup_diagnostics') IS NOT NULL;
 CREATE TABLE IF NOT EXISTS current_state(device TEXT PRIMARY KEY,boot TEXT NOT NULL,seq INTEGER NOT NULL,message_row INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS boots(device TEXT NOT NULL,boot TEXT NOT NULL,PRIMARY KEY(device,boot));
@@ -210,10 +233,11 @@ def save(path,p):
             db.execute('INSERT OR IGNORE INTO samples(device,sample_id,captured,received,raw,hash,metrics) VALUES(?,?,?,?,?,?,?)',(dev,s['sample_id'],timestamp(s['captured_at']),now,canonical(s),sh,canonical(metrics(s))))
         meta={k:v for k,v in p.items() if k!='sample'}
         row=db.execute('INSERT INTO messages(device,message_id,received,boot,seq,kind,observed,sample_id,hash,metadata,payload_hash) VALUES(?,?,?,?,?,?,?,?,?,?,?)',(dev,p['jti'],now,p['boot_session_id'],p['event_seq'],p['event_kind'],timestamp(p['observed_at']),s['sample_id'] if s else None,h,canonical(meta),stable))
-        current=db.execute('SELECT * FROM current_state WHERE device=?',(dev,)).fetchone()
-        seen=db.execute('SELECT 1 FROM boots WHERE device=? AND boot=?',(dev,p['boot_session_id'])).fetchone()
-        if current is None or (current['boot']==p['boot_session_id'] and current['seq']<p['event_seq']) or (current['boot']!=p['boot_session_id'] and seen is None):
-            db.execute('INSERT INTO current_state VALUES(?,?,?,?) ON CONFLICT(device) DO UPDATE SET boot=excluded.boot,seq=excluded.seq,message_row=excluded.message_row',(dev,p['boot_session_id'],p['event_seq'],row.lastrowid))
+        if p['event_kind']!='route':
+            current=db.execute('SELECT * FROM current_state WHERE device=?',(dev,)).fetchone()
+            seen=db.execute('SELECT 1 FROM boots WHERE device=? AND boot=?',(dev,p['boot_session_id'])).fetchone()
+            if current is None or (current['boot']==p['boot_session_id'] and current['seq']<p['event_seq']) or (current['boot']!=p['boot_session_id'] and seen is None):
+                db.execute('INSERT INTO current_state VALUES(?,?,?,?) ON CONFLICT(device) DO UPDATE SET boot=excluded.boot,seq=excluded.seq,message_row=excluded.message_row',(dev,p['boot_session_id'],p['event_seq'],row.lastrowid))
         db.execute('INSERT OR IGNORE INTO boots VALUES(?,?)',(dev,p['boot_session_id']))
         db.commit(); return True
     except sqlite3.IntegrityError as e: raise Conflict('sequence reused') from e
