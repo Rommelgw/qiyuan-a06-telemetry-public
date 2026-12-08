@@ -13,7 +13,8 @@ public final class TelemetryService extends Service {
     private final Handler main=new Handler(Looper.getMainLooper());
     private final LocalBinder binder=new LocalBinder();private Observer observer;
     private TelemetryUploader uploader;private final String bootSession=java.util.UUID.randomUUID().toString();private String driveSession=java.util.UUID.randomUUID().toString(),nextEvent="resume";private long eventSequence;private int powerState=-1;private boolean seenPower,powered;
-    private LocationSampler location;private Messenger capture;private boolean captureBound,busy,automatic,locationEnabled;
+    private LocationSampler location;private RouteTracker routeTracker;private JSONArray routePoints=new JSONArray();private int routeIgnition=4;private Messenger capture;private boolean captureBound,busy,automatic,locationEnabled;
+    private final Runnable routeFlush=this::flushRoutePoints;
     private int interval=5,request;private long cycleStarted,lastCaptureEnd;private JSONObject snapshot, lastAutomaticSnapshot;
     private String message="Автоопрос выключен";private boolean cycleAutomatic;
     private boolean armed,watchBound;private final IgnitionGate ignition=new IgnitionGate();private Messenger watcher;private int watchTicket;
@@ -68,9 +69,42 @@ public final class TelemetryService extends Service {
     private void activate(){
         if(!armed||automatic||!ignition.allows()||!awake())return;
         automatic=true;message="Автомобиль включён · автоопрос работает";
-        try{promote();schedule();publish();}catch(RuntimeException e){automatic=false;message="Android не разрешил режим сбора";publish();}
+        try{promote();startRouteTracking();schedule();publish();}catch(RuntimeException e){automatic=false;stopRouteTracking(false);message="Android не разрешил режим сбора";publish();}
+    }
+    private void startRouteTracking(){
+        if(!automatic||!locationEnabled||uploader==null||!uploader.enabled()||!canLocate())return;
+        if(routeTracker==null)routeTracker=new RouteTracker(this,main,this::queueRoutePoint);
+        routeIgnition=PollPolicy.ignitionOn(powerState)?powerState:4;
+        routeTracker.start();
+    }
+    private void stopRouteTracking(boolean flush){
+        if(routeTracker!=null)routeTracker.stop();
+        main.removeCallbacks(routeFlush);
+        if(flush)flushRoutePoints();
+    }
+    private void queueRoutePoint(JSONObject point){
+        if(routePoints.length()>=24)flushRoutePoints();
+        routePoints.put(point);
+        if(routePoints.length()>=12)flushRoutePoints();
+        else{main.removeCallbacks(routeFlush);main.postDelayed(routeFlush,60000);}
+    }
+    private void flushRoutePoints(){
+        main.removeCallbacks(routeFlush);
+        if(routePoints.length()<2){routePoints=new JSONArray();return;}
+        if(uploader==null||!uploader.enabled()){routePoints=new JSONArray();return;}
+        try{
+            JSONArray batch=new JSONArray(routePoints.toString());
+            routePoints=new JSONArray();
+            JSONObject event=new JSONObject().put("schema_version",1).put("app_version",AppVersion.read(this))
+                .put("boot_session_id",bootSession).put("session_id",driveSession).put("event_seq",++eventSequence)
+                .put("event_kind","route").put("observed_at",java.time.Instant.now().toString())
+                .put("observed_elapsed_ms",SystemClock.elapsedRealtime()).put("ignition",routeIgnition)
+                .put("interval_seconds",interval*60).put("sample",JSONObject.NULL).put("route_points",batch);
+            uploader.send(event,10000);
+        }catch(Exception ignored){}
     }
     private void pauseCollection(String why){
+        stopRouteTracking(true);
         parking.reset();automatic=false;main.removeCallbacks(tick);cancelDiagnostics();if(!startupSent)startupReport=null;cancelRead();message=why;
         if(armed)try{promote();}catch(RuntimeException ignored){}
         publish();
@@ -176,8 +210,8 @@ public final class TelemetryService extends Service {
         getSharedPreferences("options",0).edit().putInt("interval",interval).putBoolean("location",coordinates).apply();
         // Changing location mode while a read is active must not leave a cancelled callback holding busy=true.
         if(busy)cancelRead();
-        if(!coordinates){location.clear();snapshot=null;lastAutomaticSnapshot=null;}
-        if(armed){try{promote();if(automatic)schedule();}catch(RuntimeException e){stopPolling("Не удалось изменить режим фоновой службы");}}
+        if(!coordinates){stopRouteTracking(true);location.clear();snapshot=null;lastAutomaticSnapshot=null;}
+        if(armed){try{promote();if(automatic){startRouteTracking();schedule();}}catch(RuntimeException e){stopPolling("Не удалось изменить режим фоновой службы");}}
         publish();
     }
     private boolean awake(){PowerManager p=getSystemService(PowerManager.class);return p!=null&&!p.isDeviceIdleMode();}
@@ -209,7 +243,7 @@ public final class TelemetryService extends Service {
         if(uploader==null||!uploader.enabled())return;
         try{JSONObject event=new JSONObject().put("schema_version",1).put("app_version",AppVersion.read(this)).put("boot_session_id",bootSession).put("session_id",driveSession).put("event_seq",++eventSequence).put("event_kind",kind).put("observed_at",java.time.Instant.now().toString()).put("observed_elapsed_ms",SystemClock.elapsedRealtime()).put("ignition",powerState).put("interval_seconds",interval*60).put("sample",sample==null?JSONObject.NULL:new JSONObject(sample.toString()));if(!startupSent&&!"vehicle_off".equals(kind)&&startupReport!=null)event.put("startup_diagnostics",new JSONObject(startupReport.toString()));uploader.send(event,deadline);}catch(Exception ignored){}
     }
-    void configureUpload(String address,boolean enabled)throws Exception{uploader.configure(address,enabled);}
+    void configureUpload(String address,boolean enabled)throws Exception{uploader.configure(address,enabled);if(enabled)startRouteTracking();else stopRouteTracking(true);}
     void exportIdentity(java.util.function.Consumer<String> callback){uploader.export(callback);}
 
     private void fail(String reason){boolean wasAutomatic=automatic,sendFailure=false;
@@ -233,7 +267,7 @@ public final class TelemetryService extends Service {
     }
     private void cancelRead(){request++;main.removeCallbacks(timeout);location.cancel();if(busy)lastCaptureEnd=SystemClock.elapsedRealtime();busy=false;releaseCapture(true);}
     void stopPolling(String why){getSharedPreferences("options",0).edit().putBoolean("auto_enabled",false).apply();shutdownRuntime(why);}
-    private void shutdownRuntime(String why){resetStartup();armed=false;automatic=false;main.removeCallbacks(tick);main.removeCallbacks(resumeCheck);cancelRead();if(uploader!=null)uploader.cancel();releaseWatcher();message=why;stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();publish();}
+    private void shutdownRuntime(String why){stopRouteTracking(true);resetStartup();armed=false;automatic=false;main.removeCallbacks(tick);main.removeCallbacks(resumeCheck);cancelRead();if(uploader!=null)uploader.cancel();releaseWatcher();message=why;stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();publish();}
     private void promote(){
         Intent open=new Intent(this,MainActivity.class);
         PendingIntent content=PendingIntent.getActivity(this,1,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
@@ -248,5 +282,5 @@ public final class TelemetryService extends Service {
     String state(){JSONObject s=new JSONObject();try{s.put("automatic",armed).put("collecting",automatic).put("autostart_enabled",getSharedPreferences("options",0).getBoolean("auto_enabled",PollPolicy.DEFAULT_AUTOSTART)).put("background_location_permission",checkSelfPermission(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED).put("busy",busy).put("interval",interval).put("location_enabled",locationEnabled)
         .put("startup_diagnostics",startupReport==null?JSONObject.NULL:startupReport).put("startup_wait_seconds",automatic&&!startupSent?(startup.remaining(SystemClock.elapsedRealtime())+999)/1000:0).put("diagnostics_busy",diagnosticsBusy).put("upload",uploader.state()).put("location_permission",location.permitted()).put("location_minutes",interval).put("message",message);}catch(Exception ignored){}return s.toString();}
     private void publish(){if(observer!=null)observer.changed(snapshot==null?null:snapshot.toString(),state());}
-    @Override public void onDestroy(){if(diagnostics!=null)diagnostics.close();armed=false;automatic=false;releaseWatcher();main.removeCallbacksAndMessages(null);cancelRead();if(uploader!=null)uploader.close();location.clear();observer=null;try{unregisterReceiver(sleepReceiver);}catch(Exception ignored){}super.onDestroy();}
+    @Override public void onDestroy(){stopRouteTracking(true);if(diagnostics!=null)diagnostics.close();armed=false;automatic=false;releaseWatcher();main.removeCallbacksAndMessages(null);cancelRead();if(uploader!=null)uploader.close();location.clear();observer=null;try{unregisterReceiver(sleepReceiver);}catch(Exception ignored){}super.onDestroy();}
 }
