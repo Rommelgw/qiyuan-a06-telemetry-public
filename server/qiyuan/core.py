@@ -38,6 +38,23 @@ def bounds(value, low, high):
     except (ValueError,OverflowError): return None
     return n if math.isfinite(n) and low<=n<=high else None
 
+def validate_route_points(points, observed):
+    if not isinstance(points,list) or not 1<=len(points)<=24: raise Invalid('route_points')
+    previous=0.0; first=last=0.0
+    for point in points:
+        if not isinstance(point,dict) or set(point)!={'captured_at','latitude','longitude','accuracy_m','speed_kmh'}:
+            raise Invalid('route_point')
+        captured=timestamp(point.get('captured_at'))
+        lat=bounds(point.get('latitude'),-90,90)
+        lon=bounds(point.get('longitude'),-180,180)
+        accuracy=bounds(point.get('accuracy_m'),0.1,30)
+        speed=point.get('speed_kmh')
+        if speed is not None and bounds(speed,0,250) is None: raise Invalid('route_speed')
+        if None in (lat,lon,accuracy) or captured<=previous: raise Invalid('route_point')
+        if not first: first=captured
+        last=captured;previous=captured
+    if last-first>180 or abs(observed-last)>300: raise Invalid('route_time')
+
 def validate_tree(value, depth=0, count=None):
     count = [0] if count is None else count
     count[0]+=1
@@ -59,11 +76,11 @@ def validate(p):
     if p.get('schema_version')!=1: raise Invalid('version')
     for key in ('jti','boot_session_id','session_id'): identifier(p.get(key))
     if type(p.get('event_seq')) is not int or not 0<p['event_seq']<2**53: raise Invalid('sequence')
-    if p.get('event_kind') not in ('vehicle_on','vehicle_off','periodic','resume','parked'): raise Invalid('event')
+    if p.get('event_kind') not in ('vehicle_on','vehicle_off','periodic','resume','parked','route'): raise Invalid('event')
     if p.get('interval_seconds') not in (120,180,240,300): raise Invalid('interval')
     if type(p.get('ignition')) is not int: raise Invalid('ignition')
     if p['event_kind']=='vehicle_off' and p['ignition'] not in (1,2,3): raise Invalid('off')
-    if p['event_kind']!='vehicle_off' and p['ignition'] not in (4,5): raise Invalid('on')
+    if p['event_kind'] not in ('vehicle_off',) and p['ignition'] not in (4,5): raise Invalid('on')
     observed=timestamp(p.get('observed_at'))
     if 'startup_diagnostics' in p:
         from .diagnostics import validate_report
@@ -75,6 +92,11 @@ def validate(p):
         identifier(s.get('sample_id')); timestamp(s.get('captured_at'))
         if not isinstance(s.get('signals'),list) or len(s['signals'])>2048: raise Invalid('signals')
         if any(not isinstance(v,dict) for v in s['signals']): raise Invalid('signal')
+    if p['event_kind']=='route':
+        if s is not None: raise Invalid('route_sample')
+        validate_route_points(p.get('route_points'),observed)
+    elif 'route_points' in p:
+        raise Invalid('route_points')
     return p
 
 def metrics(sample):
