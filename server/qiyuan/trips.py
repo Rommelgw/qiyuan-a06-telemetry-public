@@ -55,9 +55,14 @@ def replenishments(rows, key, kind):
                               before=start[key], after=peak[key], sample_id=peak['sample_id']))
     for row in rows:
         v = row.get(key)
-        if not number(v) or not 0 <= v <= 100 or not number(row.get('odometer_km')):
+        if not number(row.get('odometer_km')):
             finish()
             start = peak = None
+            continue
+        if not number(v) or not 0 <= v <= 100:
+            # SOC may be absent from one packet while the car is charging.
+            # Keep the candidate; the next valid SOC is still checked against
+            # the cumulative odometer distance and elapsed time.
             continue
         if start is not None:
             dist = delta(start, row, 'odometer_km')
