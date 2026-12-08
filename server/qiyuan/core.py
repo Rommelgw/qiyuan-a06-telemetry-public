@@ -167,6 +167,7 @@ CREATE TABLE IF NOT EXISTS samples(id INTEGER PRIMARY KEY,device TEXT NOT NULL,s
 CREATE INDEX IF NOT EXISTS samples_time ON samples(device,captured,id);
 CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY,device TEXT NOT NULL,message_id TEXT NOT NULL,received REAL NOT NULL,boot TEXT NOT NULL,seq INTEGER NOT NULL,kind TEXT NOT NULL,observed REAL NOT NULL,sample_id TEXT,hash TEXT NOT NULL,metadata TEXT NOT NULL,payload_hash TEXT NOT NULL,UNIQUE(device,message_id),UNIQUE(device,boot,seq));
 CREATE INDEX IF NOT EXISTS messages_time ON messages(device,received,id);
+CREATE INDEX IF NOT EXISTS messages_route_time ON messages(device,observed,id) WHERE kind='route';
 CREATE INDEX IF NOT EXISTS messages_startup ON messages(device,id) WHERE json_extract(metadata,'$.startup_diagnostics') IS NOT NULL;
 CREATE TABLE IF NOT EXISTS current_state(device TEXT PRIMARY KEY,boot TEXT NOT NULL,seq INTEGER NOT NULL,message_row INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS boots(device TEXT NOT NULL,boot TEXT NOT NULL,PRIMARY KEY(device,boot));
@@ -232,10 +233,11 @@ def save(path,p):
             db.execute('INSERT OR IGNORE INTO samples(device,sample_id,captured,received,raw,hash,metrics) VALUES(?,?,?,?,?,?,?)',(dev,s['sample_id'],timestamp(s['captured_at']),now,canonical(s),sh,canonical(metrics(s))))
         meta={k:v for k,v in p.items() if k!='sample'}
         row=db.execute('INSERT INTO messages(device,message_id,received,boot,seq,kind,observed,sample_id,hash,metadata,payload_hash) VALUES(?,?,?,?,?,?,?,?,?,?,?)',(dev,p['jti'],now,p['boot_session_id'],p['event_seq'],p['event_kind'],timestamp(p['observed_at']),s['sample_id'] if s else None,h,canonical(meta),stable))
-        current=db.execute('SELECT * FROM current_state WHERE device=?',(dev,)).fetchone()
-        seen=db.execute('SELECT 1 FROM boots WHERE device=? AND boot=?',(dev,p['boot_session_id'])).fetchone()
-        if current is None or (current['boot']==p['boot_session_id'] and current['seq']<p['event_seq']) or (current['boot']!=p['boot_session_id'] and seen is None):
-            db.execute('INSERT INTO current_state VALUES(?,?,?,?) ON CONFLICT(device) DO UPDATE SET boot=excluded.boot,seq=excluded.seq,message_row=excluded.message_row',(dev,p['boot_session_id'],p['event_seq'],row.lastrowid))
+        if p['event_kind']!='route':
+            current=db.execute('SELECT * FROM current_state WHERE device=?',(dev,)).fetchone()
+            seen=db.execute('SELECT 1 FROM boots WHERE device=? AND boot=?',(dev,p['boot_session_id'])).fetchone()
+            if current is None or (current['boot']==p['boot_session_id'] and current['seq']<p['event_seq']) or (current['boot']!=p['boot_session_id'] and seen is None):
+                db.execute('INSERT INTO current_state VALUES(?,?,?,?) ON CONFLICT(device) DO UPDATE SET boot=excluded.boot,seq=excluded.seq,message_row=excluded.message_row',(dev,p['boot_session_id'],p['event_seq'],row.lastrowid))
         db.execute('INSERT OR IGNORE INTO boots VALUES(?,?)',(dev,p['boot_session_id']))
         db.commit(); return True
     except sqlite3.IntegrityError as e: raise Conflict('sequence reused') from e
