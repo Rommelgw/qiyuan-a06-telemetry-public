@@ -305,6 +305,16 @@ def test_private_chart_projection(setup):
     b=view.get('/api/series',params={**params,'points':10}).json()
     assert b['total']==13 and b['sampled'] and len(b['rows'])==10
     assert b['rows'][0]==a['rows'][0] and b['rows'][-1]==a['rows'][-1]
+    assert ingest.get('/api/route',params=params).status_code==404
+    route=view.get('/api/route',params=params)
+    assert route.status_code==200
+    route_data=route.json()
+    assert route_data['total']==13 and not route_data['sampled'] and len(route_data['points'])==13
+    assert route_data['points'][0]=={'latitude':12.25,'longitude':-34.75,'accuracy_m':10,'time':start}
+    sampled_route=view.get('/api/route',params={**params,'points':10}).json()
+    assert sampled_route['total']==13 and sampled_route['sampled'] and len(sampled_route['points'])==10
+    assert view.get('/api/route',params={**params,'end':start+367*86400}).status_code==400
+    assert view.get('/api/route',params={**params,'points':1001}).status_code==422
     assert view.get('/api/series',params={**params,'device':'absent'}).json()['rows']==[]
     assert len(view.get('/api/series',params={**params,'end':start+1}).json()['rows'])==1
     assert view.get('/api/series',params={**params,'end':start+367*86400}).status_code==400
@@ -333,6 +343,8 @@ def test_trips_private_calendar_and_consumption(setup):
     assert d['trips'][0]['fuel_delta']==.1 and d['trips'][0]['energy_delta']==.1
     assert d['trips'][0]['drive_kwh']==-.1 and d['trips'][0]['aux_kwh']==.2
     assert view.get('/api/trips',params={**params,'device':'other'}).json()['count']==0
+    assert view.get('/api/trips',params={**params,'tz':'Europe/Moscow'}).status_code==200
+    assert view.get('/api/trips',params={**params,'tz':'not/a-real-timezone'}).status_code==400
     assert view.get('/api/trips',params={**params,'day':'2026-02-31'}).status_code==400
     assert view.get('/api/trips',params={**params,'period':'all'}).status_code==422
 

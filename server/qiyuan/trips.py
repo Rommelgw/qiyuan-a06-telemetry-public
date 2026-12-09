@@ -195,9 +195,9 @@ def trip_usage(start,end):
     return usage
 
 
-def report(query, device, day, period):
+def report(query, device, day, period, zone=timezone.utc):
     first, last = calendar_bounds(day,period)
-    start, end = [datetime.combine(d,datetime.min.time(),tzinfo=timezone.utc).timestamp() for d in (first,last)]
+    start, end = [datetime.combine(d,datetime.min.time(),tzinfo=zone).timestamp() for d in (first,last)]
     args = (device,start,end)
     samples = query('SELECT sample_id,captured,metrics FROM samples WHERE device=? AND captured>=? AND captured<? ORDER BY captured,id',args)
     rows = [dict(json.loads(r['metrics']),time=r['captured'],sample_id=r['sample_id']) for r in samples]

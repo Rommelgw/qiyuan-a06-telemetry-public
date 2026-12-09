@@ -3,6 +3,7 @@ import asyncio, json, os, time, re, sqlite3, hashlib
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import jwt
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -162,15 +163,46 @@ def view_app(db_path=None,hosts=None):
         return {'event':event,'sample':row_sample(samples[0]) if samples else None,'location':location,'states':vehicle_states(json.loads(samples[0]['raw'])) if samples else vehicle_states(None),'server_time':time.time()}
     @app.get('/api/trips')
     def trips(device:str=Query(min_length=1,max_length=80),day:str=Query(min_length=10,max_length=10),
-              period:str=Query(default='week',pattern='^(day|week|month|year)$')):
+              period:str=Query(default='week',pattern='^(day|week|month|year)$'),
+              tz:str=Query(default='UTC',min_length=1,max_length=64)):
         from datetime import date
         from .trips import report
         try:
             anchor=date.fromisoformat(day)
             if not 2000 <= anchor.year <= 2100:raise ValueError
-        except ValueError:
-            raise HTTPException(400,'invalid_date')
-        return report(query,device,anchor,period)
+            zone=ZoneInfo(tz)
+        except (ValueError,ZoneInfoNotFoundError):
+            raise HTTPException(400,'invalid_date_or_timezone')
+        return report(query,device,anchor,period,zone)
+
+    @app.get('/api/route')
+    def route(device:str=Query(min_length=1,max_length=80),start:float=Query(ge=0),end:float=Query(ge=0),
+              points:int=Query(default=400,ge=2,le=1000)):
+        """Compact GPS route projection; never exposes raw vehicle snapshots."""
+        if not math.isfinite(start+end) or end<=start or end-start>366*86400:
+            raise HTTPException(400,'invalid_range')
+        ids=query("""WITH ordered AS (
+            SELECT id, row_number() OVER (ORDER BY captured,id)-1 AS pos, count(*) OVER () AS n
+            FROM samples WHERE device=? AND captured BETWEEN ? AND ?
+        ) SELECT id,n FROM ordered WHERE n<=? OR pos=0 OR
+          (pos*(?-1))/(n-1) > ((pos-1)*(?-1))/(n-1) ORDER BY pos""",
+          (device,start,end,points,points,points))
+        selected=[r['id'] for r in ids]
+        rows=[]
+        for i in range(0,len(selected),100):
+            batch=selected[i:i+100]
+            rows.extend(query('SELECT captured,metrics FROM samples WHERE device=? AND id IN ('+
+                              ','.join('?' for _ in batch)+') ORDER BY captured,id',(device,*batch)))
+        result=[]
+        for row in rows:
+            m=json.loads(row['metrics'])
+            lat=m.get('latitude'); lon=m.get('longitude'); accuracy=m.get('accuracy_m'); fix_time=m.get('fix_time')
+            if not all(type(v) in (int,float) and math.isfinite(v) for v in (lat,lon,accuracy,fix_time)):
+                continue
+            if not (-90<=lat<=90 and -180<=lon<=180 and 0<=accuracy<=30 and abs(fix_time-row['captured'])<=15*60):
+                continue
+            result.append({'latitude':lat,'longitude':lon,'accuracy_m':accuracy,'time':fix_time})
+        return {'points':result,'total':ids[0]['n'] if ids else 0,'sampled':len(ids)<(ids[0]['n'] if ids else 0)}
 
     @app.get('/api/route')
     def route(device:str=Query(min_length=1,max_length=80),start:float=Query(ge=0),end:float=Query(ge=0)):
