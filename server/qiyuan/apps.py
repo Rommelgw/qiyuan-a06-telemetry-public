@@ -181,6 +181,25 @@ def view_app(db_path=None,hosts=None):
         """Compact GPS route projection; never exposes raw vehicle snapshots."""
         if not math.isfinite(start+end) or end<=start or end-start>366*86400:
             raise HTTPException(400,'invalid_range')
+        route_rows=query("""SELECT metadata FROM messages
+                            WHERE device=? AND kind='route' AND observed BETWEEN ? AND ?
+                            ORDER BY observed,id LIMIT 3000""",(device,max(0,start-180),end+180))
+        route_points=[]
+        for row in route_rows:
+            try: batch=json.loads(row['metadata']).get('route_points',[])
+            except (ValueError,TypeError): continue
+            if not isinstance(batch,list): continue
+            for point in batch:
+                if not isinstance(point,dict): continue
+                try: captured=timestamp(point.get('captured_at'))
+                except Invalid: continue
+                if not start<=captured<=end: continue
+                route_points.append({'time':captured,'latitude':point['latitude'],'longitude':point['longitude'],
+                                     'accuracy_m':point['accuracy_m'],'speed_kmh':point.get('speed_kmh')})
+        if route_points:
+            route_points.sort(key=lambda point:point['time'])
+            return {'points':route_points[:10000],'total':len(route_points),'sampled':len(route_points)>10000}
+
         ids=query("""WITH ordered AS (
             SELECT id, row_number() OVER (ORDER BY captured,id)-1 AS pos, count(*) OVER () AS n
             FROM samples WHERE device=? AND captured BETWEEN ? AND ?
@@ -203,28 +222,6 @@ def view_app(db_path=None,hosts=None):
                 continue
             result.append({'latitude':lat,'longitude':lon,'accuracy_m':accuracy,'time':fix_time})
         return {'points':result,'total':ids[0]['n'] if ids else 0,'sampled':len(ids)<(ids[0]['n'] if ids else 0)}
-
-    @app.get('/api/route')
-    def route(device:str=Query(min_length=1,max_length=80),start:float=Query(ge=0),end:float=Query(ge=0)):
-        if not math.isfinite(start+end) or end<=start or end-start>48*3600:
-            raise HTTPException(400,'invalid_range')
-        rows=query("""SELECT metadata FROM messages
-                      WHERE device=? AND kind='route' AND observed BETWEEN ? AND ?
-                      ORDER BY observed,id LIMIT 3000""",(device,max(0,start-180),end+180))
-        points=[]
-        for row in rows:
-            try: batch=json.loads(row['metadata']).get('route_points',[])
-            except (ValueError,TypeError): continue
-            if not isinstance(batch,list): continue
-            for point in batch:
-                if not isinstance(point,dict): continue
-                try: captured=timestamp(point.get('captured_at'))
-                except Invalid: continue
-                if not start<=captured<=end: continue
-                points.append({'time':captured,'latitude':point['latitude'],'longitude':point['longitude'],
-                               'accuracy_m':point['accuracy_m'],'speed_kmh':point.get('speed_kmh')})
-        points.sort(key=lambda point:point['time'])
-        return {'points':points[:10000]}
 
     @app.get('/api/series')
     def series(device:str=Query(min_length=1,max_length=80),start:float=Query(ge=0),end:float=Query(ge=0),

@@ -320,6 +320,24 @@ def test_private_chart_projection(setup):
     assert view.get('/api/series',params={**params,'end':start+367*86400}).status_code==400
     assert view.get('/api/series',params={**params,'points':1001}).status_code==422
 
+def test_route_prefers_dedicated_gps_points_with_speed(setup):
+    db,_,_,_,_,view=setup
+    now=int(time.time())
+    route=packet()
+    route.pop('sample')
+    route.update(event_kind='route',observed_at=datetime.fromtimestamp(now,timezone.utc).isoformat(),route_points=[
+        dict(captured_at=datetime.fromtimestamp(now-20,timezone.utc).isoformat(),latitude=55.7500,longitude=37.6100,accuracy_m=5,speed_kmh=42),
+        dict(captured_at=datetime.fromtimestamp(now-10,timezone.utc).isoformat(),latitude=55.7510,longitude=37.6110,accuracy_m=6,speed_kmh=47),
+    ])
+    save(db,route)
+
+    data=view.get('/api/route',params=dict(device='test-car',start=now-30,end=now+1)).json()
+    assert data['total']==2 and not data['sampled']
+    assert data['points']==[
+        dict(time=now-20,latitude=55.7500,longitude=37.6100,accuracy_m=5,speed_kmh=42),
+        dict(time=now-10,latitude=55.7510,longitude=37.6110,accuracy_m=6,speed_kmh=47),
+    ]
+
 def test_trips_private_calendar_and_consumption(setup):
     from datetime import timedelta
     db,_,_,_,ingest,view=setup
