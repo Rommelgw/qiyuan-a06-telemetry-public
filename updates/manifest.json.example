@@ -1,0 +1,8 @@
+{
+  "version_code": 75,
+  "version_name": "0.19.39",
+  "apk_url": "https://info.n0d3.lol/a06-update/qiyuan-a06-telemetry-0.19.39.apk",
+  "apk_bytes": 12345678,
+  "sha256": "replace-with-lowercase-sha256-of-the-apk",
+  "release_notes": "Краткое описание изменений."
+}
