@@ -6,6 +6,7 @@
 !/SECURITY.md
 !/AndroidManifest.xml
 !/build.sh
+!/deploy-server.sh
 !/res/
 !/assets/
 !/checks/
