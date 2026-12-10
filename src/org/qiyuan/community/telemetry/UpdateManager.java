@@ -39,6 +39,8 @@ final class UpdateManager implements AutoCloseable {
         void available(String versionName, String notes);
         void progress(long received, long total);
         void ready(String versionName);
+        void failed(String text);
+        void launchInstaller(Intent intent);
     }
 
     private final Context context;
@@ -83,17 +85,22 @@ final class UpdateManager implements AutoCloseable {
         }
         if (!busy.compareAndSet(false, true)) return;
         listener.status("Загружаю обновление…");
+        listener.progress(0, candidate.apkBytes);
         worker.execute(() -> {
+            boolean completed = false;
             try {
                 File apk = download(candidate);
                 verifyArchive(apk, candidate);
-                listener.ready(candidate.versionName);
-                listener.status("Версия " + candidate.versionName + " загружена. Подтверди установку Android.");
+                completed = true;
             } catch (Exception ignored) {
                 UpdateFileProvider.apkFile(context).delete();
-                listener.status("Не удалось загрузить обновление. Файл не сохранён.");
+                listener.failed("Не удалось загрузить обновление. Файл не сохранён.");
             } finally {
                 busy.set(false);
+            }
+            if (completed) {
+                listener.ready(candidate.versionName);
+                listener.status("Версия " + candidate.versionName + " загружена. Открываю системную установку Android.");
             }
         });
     }
@@ -102,26 +109,31 @@ final class UpdateManager implements AutoCloseable {
         Release candidate = release;
         File apk = UpdateFileProvider.apkFile(context);
         if (candidate == null || !apk.isFile()) {
-            listener.status("Сначала загрузи обновление.");
+            listener.failed("Не удалось подготовить установку. Загрузи обновление заново.");
             return;
         }
-        try {
-            verifyArchive(apk, candidate);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.getPackageManager().canRequestPackageInstalls()) {
-                Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                        Uri.parse("package:" + context.getPackageName()));
-                settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                context.startActivity(settings);
-                listener.status("Разреши установку из этого приложения в Android, затем нажми «Установить обновление».");
-                return;
+        if (!busy.compareAndSet(false, true)) return;
+        listener.status("Проверяю загруженный файл…");
+        worker.execute(() -> {
+            try {
+                verifyArchive(apk, candidate);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.getPackageManager().canRequestPackageInstalls()) {
+                    Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:" + context.getPackageName()));
+                    settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    listener.launchInstaller(settings);
+                } else {
+                    Intent installer = new Intent(Intent.ACTION_VIEW)
+                            .setDataAndType(UpdateFileProvider.apkUri(), "application/vnd.android.package-archive")
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    listener.launchInstaller(installer);
+                }
+            } catch (Exception ignored) {
+                listener.failed("Не удалось открыть системную установку. Загрузи обновление заново.");
+            } finally {
+                busy.set(false);
             }
-            Intent installer = new Intent(Intent.ACTION_VIEW)
-                    .setDataAndType(UpdateFileProvider.apkUri(), "application/vnd.android.package-archive")
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-            context.startActivity(installer);
-        } catch (Exception ignored) {
-            listener.status("Не удалось открыть системную установку. Загрузи обновление заново.");
-        }
+        });
     }
 
     @Override public void close() {

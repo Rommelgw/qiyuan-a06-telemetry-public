@@ -1,16 +1,19 @@
 package org.qiyuan.community.telemetry;
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.*;
 import android.content.pm.PackageManager;
 import android.os.*;
 import android.webkit.*;
+import android.widget.*;
 import java.io.*;
 import org.json.JSONObject;
 
 public final class MainActivity extends Activity {
     private WebView web;private final Handler main=new Handler(Looper.getMainLooper());
     private TelemetryService service;private UpdateManager updates;private boolean bound,visible;private String snapshot,state;
+    private AlertDialog updatePrompt,downloadDialog;private ProgressBar downloadProgress;private TextView downloadText;private boolean retryInstallAfterPermission;
     private int pendingInterval=5;private boolean pendingAuto;
     private final TelemetryService.Observer observer=new TelemetryService.Observer(){
         public void changed(String data,String status){snapshot=data;state=status;renderState();}
@@ -34,7 +37,7 @@ public final class MainActivity extends Activity {
             range.close();range=null;js("window.applyRange&&window.applyRange(null)");
         }
     }
-    @Override protected void onResume(){super.onResume();resumed=true;updateRange();}
+    @Override protected void onResume(){super.onResume();resumed=true;updateRange();if(retryInstallAfterPermission&&updates!=null&&getPackageManager().canRequestPackageInstalls()){retryInstallAfterPermission=false;updates.install();}}
     @Override protected void onPause(){resumed=false;updateRange();super.onPause();}
     public final class Actions {
         @JavascriptInterface public void rangeVisible(boolean active){
@@ -42,10 +45,7 @@ public final class MainActivity extends Activity {
         }
         @JavascriptInterface public void upload(String address,boolean enabled){main.post(()->{if(visible&&service!=null)try{service.configureUpload(address,enabled);}catch(Exception e){showError("Нужен HTTPS-адрес с путём /v1/ingest без параметров");}});}
         @JavascriptInterface public void identity(){main.post(()->{if(visible&&service!=null)service.exportIdentity(value->{if(!visible)return;if(value==null){showError("Ключ недоступен или операция ещё выполняется");return;}android.content.ClipboardManager clipboard=getSystemService(android.content.ClipboardManager.class);clipboard.setPrimaryClip(android.content.ClipData.newPlainText("A06 public key",value));js("window.showIdentity("+JSONObject.quote(value)+")");});});}
-
         @JavascriptInterface public void checkUpdate(){main.post(()->{if(visible&&updates!=null)updates.check();});}
-        @JavascriptInterface public void downloadUpdate(){main.post(()->{if(visible&&updates!=null)updates.download();});}
-        @JavascriptInterface public void installUpdate(){main.post(()->{if(visible&&updates!=null)updates.install();});}
         @JavascriptInterface public void backgroundLocation(){main.post(()->openBackgroundLocation());}
         @JavascriptInterface public void refresh(){main.post(()->{if(visible&&service!=null)service.manual();});}
         @JavascriptInterface public void cancel(){main.post(()->{if(service!=null)service.cancel();});}
@@ -87,9 +87,11 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle saved){
         super.onCreate(saved);updates=new UpdateManager(this,new UpdateManager.Listener(){
             public void status(String text){main.post(()->{if(visible)js("window.setUpdateStatus&&window.setUpdateStatus("+JSONObject.quote(text)+")");});}
-            public void available(String version,String notes){main.post(()->{if(visible)js("window.showUpdate&&window.showUpdate("+JSONObject.quote(version)+","+JSONObject.quote(notes)+")");});}
-            public void progress(long received,long total){main.post(()->{if(visible)js("window.setUpdateProgress&&window.setUpdateProgress("+received+","+total+")");});}
-            public void ready(String version){main.post(()->{if(visible)js("window.setUpdateReady&&window.setUpdateReady("+JSONObject.quote(version)+")");});}
+            public void available(String version,String notes){main.post(()->{if(visible)showUpdatePrompt(version,notes);});}
+            public void progress(long received,long total){main.post(()->{if(visible){showDownloadProgress(received,total);js("window.setUpdateProgress&&window.setUpdateProgress("+received+","+total+")");}});}
+            public void ready(String version){main.post(()->{if(visible){dismissDownloadDialog();js("window.setUpdateStatus&&window.setUpdateStatus("+JSONObject.quote("Версия "+version+" загружена. Открываю системную установку Android.")+")");updates.install();}});}
+            public void failed(String text){main.post(()->{dismissDownloadDialog();if(visible)js("window.setUpdateStatus&&window.setUpdateStatus("+JSONObject.quote(text)+")");});}
+            public void launchInstaller(Intent intent){main.post(()->{if(!visible)return;retryInstallAfterPermission=android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES.equals(intent.getAction());try{startActivity(intent);}catch(Exception e){retryInstallAfterPermission=false;failed("Не удалось открыть системную установку. Загрузи обновление заново.");}});}
         });web=new WebView(this);web.setBackgroundColor(0xff0b1116);
         WebSettings settings=web.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(false);settings.setDatabaseEnabled(false);
         settings.setCacheMode(WebSettings.LOAD_NO_CACHE);settings.setBlockNetworkLoads(true);settings.setAllowFileAccess(false);settings.setAllowContentAccess(false);settings.setSupportZoom(false);
@@ -99,10 +101,31 @@ public final class MainActivity extends Activity {
         });setContentView(web);
         try(InputStream in=getAssets().open("dashboard.html")){ByteArrayOutputStream bytes=new ByteArrayOutputStream();byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1)bytes.write(b,0,n);web.loadDataWithBaseURL("https://appassets.androidplatform.net/",bytes.toString("UTF-8"),"text/html","UTF-8",null);}catch(IOException e){finish();}
     }
+    private void showUpdatePrompt(String version,String notes){
+        if(updatePrompt!=null)updatePrompt.dismiss();
+        retryInstallAfterPermission=false;
+        String message="Обнаружена новая версия "+version+". Обновить?"+(notes.isEmpty()?"":"\n\n"+notes);
+        updatePrompt=new AlertDialog.Builder(this).setTitle("Обновление приложения").setMessage(message)
+                .setNegativeButton("Нет",null).setPositiveButton("Обновить",(dialog,which)->updates.download()).create();
+        updatePrompt.setOnDismissListener(dialog->updatePrompt=null);
+        updatePrompt.show();
+    }
+    private void showDownloadProgress(long received,long total){
+        if(downloadDialog==null){
+            LinearLayout content=new LinearLayout(this);int padding=(int)(24*getResources().getDisplayMetrics().density);content.setPadding(padding,padding,padding,0);content.setOrientation(LinearLayout.VERTICAL);
+            downloadProgress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);downloadProgress.setMax(100);content.addView(downloadProgress,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,LinearLayout.LayoutParams.WRAP_CONTENT));
+            downloadText=new TextView(this);content.addView(downloadText,new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,LinearLayout.LayoutParams.WRAP_CONTENT));
+            downloadDialog=new AlertDialog.Builder(this).setTitle("Загрузка обновления").setView(content).setCancelable(false).create();
+            downloadDialog.setCanceledOnTouchOutside(false);downloadDialog.show();
+        }
+        int percent=total>0?(int)Math.min(100,received*100/total):0;downloadProgress.setProgress(percent);
+        downloadText.setText(percent+"% · "+(received+1023)/1024+" КБ из "+(total+1023)/1024+" КБ");
+    }
+    private void dismissDownloadDialog(){if(downloadDialog!=null){downloadDialog.dismiss();downloadDialog=null;downloadProgress=null;downloadText=null;}}
     private void renderState(){if(snapshot!=null)js("window.applySnapshot("+snapshot+")");if(state!=null)js("window.applyServiceState("+state+")");}
     private void showError(String error){js("window.showError("+JSONObject.quote(error)+")");}
     private void js(String command){if(web!=null&&!isDestroyed())web.evaluateJavascript(command,null);}
     @Override protected void onStart(){super.onStart();visible=true;try{bound=bindService(new Intent(this,TelemetryService.class),connection,Context.BIND_AUTO_CREATE);}catch(RuntimeException e){showError("Не удалось подключить службу");}}
     @Override protected void onStop(){visible=false;pendingAuto=false;if(service!=null)service.unobserve(observer);service=null;if(bound){bound=false;unbindService(connection);}super.onStop();}
-    @Override protected void onDestroy(){snapshot=null;state=null;if(updates!=null){updates.close();updates=null;}if(web!=null){web.removeJavascriptInterface("VehicleActions");web.clearCache(true);web.destroy();web=null;}super.onDestroy();}
+    @Override protected void onDestroy(){snapshot=null;state=null;if(updatePrompt!=null)updatePrompt.dismiss();dismissDownloadDialog();if(updates!=null){updates.close();updates=null;}if(web!=null){web.removeJavascriptInterface("VehicleActions");web.clearCache(true);web.destroy();web=null;}super.onDestroy();}
 }
