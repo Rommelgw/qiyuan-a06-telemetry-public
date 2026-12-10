@@ -68,6 +68,7 @@ async function yandexMaps(){
   if(!config.enabled)throw Error('Карта пока не настроена.');
   const script=document.createElement('script');
   script.src='https://api-maps.yandex.ru/v3/?'+new URLSearchParams({apikey:config.key,lang:'ru_RU'});
+  script.referrerPolicy='origin';
   script.async=true;
   const loaded=new Promise((resolve,reject)=>{script.onload=resolve;script.onerror=()=>reject(Error('Не удалось загрузить Яндекс Карты.'));});
   document.head.append(script);await loaded;await window.ymaps3.ready;return window.ymaps3;
