@@ -114,6 +114,41 @@ def test_dedup_off_and_conflict(setup):
     assert post(ingest,sign(off)).status_code==409
     with connect(db,True) as c:assert c.execute('SELECT count(*) FROM messages').fetchone()[0]==2
 
+def test_energy_sample_is_stored_without_replacing_latest_state(setup):
+    db,kp,key,sign,ingest,view=setup
+    previous=packet()
+    assert post(ingest,sign(previous)).status_code==204
+    energy=copy.deepcopy(previous)
+    boot=uid()
+    energy.update(jti=uid(),boot_session_id=boot,session_id=uid(),event_seq=1,event_kind='energy',observed_at='2026-01-01T08:00:00+00:00')
+    energy['sample']=dict(sample_id=uid(),captured_at='2026-01-01T08:00:00+00:00',signals=[
+        {'key':'ID_ENERGY_VEHICLE_CNSE_STATUS','source':'property','area':0,'status':'ok','value':[100,0,50]+[None]*9+[600]+[0]*11}
+    ])
+    assert post(ingest,sign(energy)).status_code==204
+    later=copy.deepcopy(energy)
+    later.update(jti=uid(),event_seq=2,observed_at='2026-01-01T08:01:00+00:00')
+    later['sample']=dict(sample_id=uid(),captured_at='2026-01-01T08:01:00+00:00',signals=[
+        {'key':'ID_ENERGY_VEHICLE_CNSE_STATUS','source':'property','area':0,'status':'ok','value':[110,0,58]+[None]*9+[600]+[0]*11}
+    ])
+    assert post(ingest,sign(later)).status_code==204
+    state=copy.deepcopy(previous)
+    state.update(jti=uid(),boot_session_id=boot,session_id=energy['session_id'],event_seq=3,observed_at='2026-01-01T08:02:00+00:00')
+    state['sample']['sample_id']=uid()
+    state['sample']['captured_at']='2026-01-01T08:02:00+00:00'
+    assert post(ingest,sign(state)).status_code==204
+    latest=view.get('/api/latest?device=test-car').json()
+    assert latest['event']['seq']==3
+    assert latest['sample']['sample_id']==state['sample']['sample_id']
+    report=view.get('/api/trips',params={'device':'test-car','day':'2026-01-01','period':'day','tz':'UTC'}).json()
+    assert report['count']==1
+    session=report['stationary_energy_sessions'][0]
+    assert session['drive_kwh']==1 and session['aux_kwh']==.8 and session['energy_kwh']==1.8
+    assert session['ending']=='last_observed'
+    with connect(db,True) as c:
+        assert c.execute("SELECT count(*) FROM messages WHERE kind='energy'").fetchone()[0]==2
+        assert c.execute('SELECT count(*) FROM samples').fetchone()[0]==4
+
+
 def test_order_and_concurrent_replay(setup):
     db,kp,key,sign,ingest,view=setup;p=packet();p['event_seq']=5
     with ThreadPoolExecutor(max_workers=4) as pool:assert sum(pool.map(lambda _:save(db,p),range(4)))==1

@@ -7,8 +7,10 @@ import org.json.JSONObject;
 /** Lives only for the requested bounded snapshot; watchdog owns only this app's :capture process. */
 public final class CaptureService extends Service {
     static final int START=1,CANCEL=2,RESULT=3,PROGRESS=4;
+    static final int MANUAL_CAPTURE=0,AUTOMATIC_CAPTURE=1,ENERGY_CAPTURE=2;
     private final Handler main=new Handler(Looper.getMainLooper());
     private final SnapshotReader reader=new SnapshotReader();
+    private final EnergySnapshotReader energyReader=new EnergySnapshotReader();
     private Messenger client;
     private Thread worker;
     private boolean done;private int request;
@@ -16,14 +18,14 @@ public final class CaptureService extends Service {
     private final Messenger messenger=new Messenger(new Handler(Looper.getMainLooper()){
         @Override public void handleMessage(Message msg){
             if(msg.what==START&&worker==null&&!done){
-                request=msg.getData().getInt("request");client=msg.replyTo;boolean automatic=msg.arg1==1;main.postDelayed(watchdog,20000);
+                request=msg.getData().getInt("request");client=msg.replyTo;boolean energy=msg.arg1==ENERGY_CAPTURE;boolean automatic=msg.arg1==AUTOMATIC_CAPTURE||energy;main.postDelayed(watchdog,20000);
                 worker=new Thread(()->{
                     JSONObject result;
                     try{
                         JSONObject power=automatic?PowerProbe.read(getApplicationContext()):null;
                         if(reader.cancelled.get())result=error("cancelled","Чтение отменено");
                         else if(automatic&&!power.optBoolean("allowed"))result=error("power_blocked",power.optString("reason"));
-                        else{result=reader.read(getApplicationContext(),automatic,(n,total)->send(PROGRESS,n,total,null));if(power!=null)result.put("power",power);}
+                        else{result=energy?energyReader.read(getApplicationContext()):reader.read(getApplicationContext(),automatic,(n,total)->send(PROGRESS,n,total,null));if(power!=null)result.put("power",power);}
                     }
                     catch(Exception|LinkageError e){result=error("error",SnapshotReader.reason(e));}
                     JSONObject finalResult=result;main.post(()->finish(finalResult));

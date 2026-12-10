@@ -195,14 +195,64 @@ def trip_usage(start,end):
     return usage
 
 
+def stationary_energy_sessions(rows):
+    """Summarize property-only energy probes made while Park is confirmed.
+
+    There is deliberately no assumed vehicle-off boundary: the final reading is
+    the last observation the multimedia system managed to persist while alive.
+    """
+    grouped = {}
+    for row in rows:
+        try:
+            metadata = json.loads(row['metadata'])
+            session = metadata.get('session_id')
+            counters = trip_counters(json.loads(row['raw']))
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(session, str) or 'energy' not in counters:
+            continue
+        grouped.setdefault((row['boot'], session), []).append(dict(
+            time=row['captured'], sample_id=row['sample_id'], counters=counters))
+    sessions = []
+    for (_, session_id), points in grouped.items():
+        points.sort(key=lambda point: (point['time'], point['sample_id']))
+        if len(points) < 2:
+            continue
+        usage = trip_usage(points[0]['counters'], points[-1]['counters'])
+        energy = usage.get('energy_delta')
+        if energy is None:
+            continue
+        sessions.append(dict(
+            session_id=session_id,
+            start=points[0]['time'],
+            end=points[-1]['time'],
+            samples=len(points),
+            observed_seconds=max(0, round(points[-1]['time'] - points[0]['time'])),
+            drive_kwh=usage.get('drive_kwh'),
+            aux_kwh=usage.get('aux_kwh'),
+            energy_kwh=energy,
+            # Android can be killed before vehicle_off; do not claim this is a final reading.
+            ending='last_observed',
+        ))
+    return sorted(sessions, key=lambda session: session['end'], reverse=True)
+
+
 def report(query, device, day, period, zone=timezone.utc):
     first, last = calendar_bounds(day,period)
     start, end = [datetime.combine(d,datetime.min.time(),tzinfo=zone).timestamp() for d in (first,last)]
     args = (device,start,end)
-    samples = query('SELECT sample_id,captured,metrics FROM samples WHERE device=? AND captured>=? AND captured<? ORDER BY captured,id',args)
+    samples = query("""SELECT s.sample_id,s.captured,s.metrics FROM samples s
+                     WHERE s.device=? AND s.captured>=? AND s.captured<?
+                       AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.device=s.device
+                                       AND m.sample_id=s.sample_id AND m.kind='energy')
+                     ORDER BY s.captured,s.id""",args)
     rows = [dict(json.loads(r['metrics']),time=r['captured'],sample_id=r['sample_id']) for r in samples]
     events = query("SELECT kind,sample_id,observed FROM messages WHERE device=? AND observed>=? AND observed<? AND kind IN ('parked','vehicle_off') ORDER BY observed",args)
-    prior = query('SELECT sample_id,captured,metrics FROM samples WHERE device=? AND captured<? ORDER BY captured DESC,id DESC LIMIT 1',(device,start)) if rows else []
+    prior = query("""SELECT s.sample_id,s.captured,s.metrics FROM samples s
+                   WHERE s.device=? AND s.captured<?
+                     AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.device=s.device
+                                     AND m.sample_id=s.sample_id AND m.kind='energy')
+                   ORDER BY s.captured DESC,s.id DESC LIMIT 1""",(device,start)) if rows else []
     previous = dict(json.loads(prior[0]['metrics']),time=prior[0]['captured'],sample_id=prior[0]['sample_id']) if prior else None
     data = summarize(rows,{e['sample_id'] for e in events if e['kind']=='parked'},
                      [e['observed'] for e in events if e['kind']=='vehicle_off'], previous)
@@ -221,5 +271,14 @@ def report(query, device, day, period, zone=timezone.utc):
                 by_id[sid].update(consumption(sample))
     for trip in data['trips']:
         trip.update(trip_usage(counters.get(trip['first_id'],{}),counters.get(trip['last_id'],{})))
-    return dict(data, start=first.isoformat(), end=(last-timedelta(days=1)).isoformat(),
+    energy_rows = query("""SELECT m.boot,m.metadata,s.sample_id,s.captured,s.raw
+                         FROM messages m JOIN samples s ON s.device=m.device AND s.sample_id=m.sample_id
+                         WHERE m.device=? AND m.kind='energy' AND m.observed>=? AND m.observed<?
+                         ORDER BY s.captured,s.id""", args)
+    stationary_energy = stationary_energy_sessions(energy_rows)
+    return dict(data, stationary_energy_sessions=stationary_energy,
+                stationary_energy_kwh=round(sum(session['energy_kwh'] for session in stationary_energy), 1),
+                stationary_aux_kwh=round(sum(session['aux_kwh'] for session in stationary_energy
+                                              if number(session.get('aux_kwh'))), 1),
+                start=first.isoformat(), end=(last-timedelta(days=1)).isoformat(),
                 previous=(first-timedelta(days=1)).isoformat(), following=last.isoformat())

@@ -241,6 +241,11 @@ public final class PollPolicyCheck {
         gate.update(4);check(gate.allows());gate.update(2);check(!gate.allows());gate.update(4);check(gate.allows());
         gate.sleep();check(!gate.allows());gate.update(4);check(!gate.allows());gate.wake();check(!gate.allows());
         gate.update(5);check(gate.allows());gate.invalidate();check(!gate.allows());gate.update(3);check(!gate.allows());
-        System.out.println("Power gating, 2–5 minute bounds, no catch-up burst, location rate and invalid/stale fix checks passed.");
+        check(PollPolicy.energyDelay(true,false,0,0)==10000); // Capture the baseline before the full startup warm-up ends.
+        check(PollPolicy.energyDelay(false,false,1000,61000)==-1); // Do not add energy traffic while driving.
+        check(PollPolicy.energyDelay(false,true,0,0)==60000);
+        check(PollPolicy.energyDelay(false,true,1000,31000)==30000);
+        check(PollPolicy.energyDelay(false,true,1000,62000)==1000); // Never schedule a catch-up burst.
+        System.out.println("Power gating, 2–5 minute bounds, energy baseline/parking rate, location rate and invalid/stale fix checks passed.");
     }
 }

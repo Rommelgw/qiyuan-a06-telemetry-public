@@ -103,6 +103,12 @@ final class PollPolicy {
     static int minutes(int value){return Math.max(2,Math.min(5,value));}
     static boolean ignitionOn(int state){return state==4||state==5;}
     static long delay(int minutes,long started,long now){return Math.max(1000,minutes(minutes)*60000L-Math.max(0,now-started));}
+    // A short baseline bounds the first minutes after ignition. Later samples run only while Park is confirmed.
+    static long energyDelay(boolean baseline,boolean parked,long last,long now){
+        if(baseline)return 10000L;
+        if(!parked)return -1L;
+        return last<=0?60000L:Math.max(1000L,60000L-Math.max(0L,now-last));
+    }
     static long locationWait(long last,long now,long interval){return last<0||now<last?0:Math.max(0,interval-(now-last));}
     // Startup has its own two-minute warmup. Keep the minimum spacing after a recent read.
     static long locationInterval(int minutes,boolean startup,boolean parked){

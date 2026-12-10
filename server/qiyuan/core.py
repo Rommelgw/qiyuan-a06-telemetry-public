@@ -76,7 +76,7 @@ def validate(p):
     if p.get('schema_version')!=1: raise Invalid('version')
     for key in ('jti','boot_session_id','session_id'): identifier(p.get(key))
     if type(p.get('event_seq')) is not int or not 0<p['event_seq']<2**53: raise Invalid('sequence')
-    if p.get('event_kind') not in ('vehicle_on','vehicle_off','periodic','resume','parked','route'): raise Invalid('event')
+    if p.get('event_kind') not in ('vehicle_on','vehicle_off','periodic','resume','parked','route','energy'): raise Invalid('event')
     if p.get('interval_seconds') not in (120,180,240,300): raise Invalid('interval')
     if type(p.get('ignition')) is not int: raise Invalid('ignition')
     if p['event_kind']=='vehicle_off' and p['ignition'] not in (1,2,3): raise Invalid('off')
@@ -233,9 +233,9 @@ def save(path,p):
             db.execute('INSERT OR IGNORE INTO samples(device,sample_id,captured,received,raw,hash,metrics) VALUES(?,?,?,?,?,?,?)',(dev,s['sample_id'],timestamp(s['captured_at']),now,canonical(s),sh,canonical(metrics(s))))
         meta={k:v for k,v in p.items() if k!='sample'}
         row=db.execute('INSERT INTO messages(device,message_id,received,boot,seq,kind,observed,sample_id,hash,metadata,payload_hash) VALUES(?,?,?,?,?,?,?,?,?,?,?)',(dev,p['jti'],now,p['boot_session_id'],p['event_seq'],p['event_kind'],timestamp(p['observed_at']),s['sample_id'] if s else None,h,canonical(meta),stable))
-        if p['event_kind']!='route':
+        if p['event_kind'] not in ('route','energy'):
             current=db.execute('SELECT * FROM current_state WHERE device=?',(dev,)).fetchone()
-            seen=db.execute('SELECT 1 FROM boots WHERE device=? AND boot=?',(dev,p['boot_session_id'])).fetchone()
+            seen=db.execute("SELECT 1 FROM messages WHERE device=? AND boot=? AND kind NOT IN ('route','energy') AND message_id<>? LIMIT 1",(dev,p['boot_session_id'],p['jti'])).fetchone()
             if current is None or (current['boot']==p['boot_session_id'] and current['seq']<p['event_seq']) or (current['boot']!=p['boot_session_id'] and seen is None):
                 db.execute('INSERT INTO current_state VALUES(?,?,?,?) ON CONFLICT(device) DO UPDATE SET boot=excluded.boot,seq=excluded.seq,message_row=excluded.message_row',(dev,p['boot_session_id'],p['event_seq'],row.lastrowid))
         db.execute('INSERT OR IGNORE INTO boots VALUES(?,?)',(dev,p['boot_session_id']))
