@@ -266,7 +266,7 @@ public final class TelemetryService extends Service {
         if(uploader==null||!uploader.enabled())return;
         try{JSONObject event=new JSONObject().put("schema_version",1).put("app_version",AppVersion.read(this)).put("boot_session_id",bootSession).put("session_id",driveSession).put("event_seq",++eventSequence).put("event_kind",kind).put("observed_at",java.time.Instant.now().toString()).put("observed_elapsed_ms",SystemClock.elapsedRealtime()).put("ignition",powerState).put("interval_seconds",interval*60).put("sample",sample==null?JSONObject.NULL:new JSONObject(sample.toString()));if(!startupSent&&!"vehicle_off".equals(kind)&&startupReport!=null)event.put("startup_diagnostics",new JSONObject(startupReport.toString()));uploader.send(event,deadline);}catch(Exception ignored){}
     }
-    void configureUpload(String address,boolean enabled)throws Exception{uploader.configure(address,enabled);if(enabled){startRouteTracking();scheduleEnergy();}else{stopRouteTracking(true);main.removeCallbacks(energyTick);}}}
+    void configureUpload(String address,boolean enabled)throws Exception{uploader.configure(address,enabled);if(enabled){startRouteTracking();scheduleEnergy();}else{stopRouteTracking(true);main.removeCallbacks(energyTick);}}
     void exportIdentity(java.util.function.Consumer<String> callback){uploader.export(callback);}
 
     private void fail(String reason){boolean wasAutomatic=automatic,wasEnergy=cycleEnergy,sendFailure=false;
@@ -291,7 +291,7 @@ public final class TelemetryService extends Service {
         if(cancel&&capture!=null)try{capture.send(Message.obtain(null,CaptureService.CANCEL));}catch(RemoteException ignored){}
         capture=null;if(captureBound){captureBound=false;try{unbindService(connection);}catch(IllegalArgumentException ignored){}}
     }
-    private void cancelRead(){request++;main.removeCallbacks(timeout);location.cancel();if(busy)lastCaptureEnd=SystemClock.elapsedRealtime();busy=false;cycleEnergy=false;releaseCapture(true);}}
+    private void cancelRead(){request++;main.removeCallbacks(timeout);location.cancel();if(busy)lastCaptureEnd=SystemClock.elapsedRealtime();busy=false;cycleEnergy=false;releaseCapture(true);}
     void stopPolling(String why){getSharedPreferences("options",0).edit().putBoolean("auto_enabled",false).apply();shutdownRuntime(why);}
     private void shutdownRuntime(String why){stopRouteTracking(true);resetStartup();armed=false;automatic=false;main.removeCallbacks(tick);main.removeCallbacks(resumeCheck);cancelRead();if(uploader!=null)uploader.cancel();releaseWatcher();message=why;stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();publish();}
     private void promote(){
