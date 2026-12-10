@@ -32,6 +32,7 @@ final class TelemetryUploader {
     private static final long UPLOAD_GAP_MS = 2100L; // server accepts 30 events/minute
     private static final long OFFLINE_RECHECK_MS = 30000L;
     private static final long MAX_RETRY_MS = 300000L;
+    private static final int ATTEMPT_LOG_LIMIT = 25;
 
     private final Context context;
     private final Handler main;
@@ -140,7 +141,8 @@ final class TelemetryUploader {
                 .put("network_available", hasValidatedNetwork())
                 .put("queue_count", stats.count)
                 .put("queue_bytes", stats.bytes)
-                .put("oldest_queued_at", stats.oldestCreatedAt);
+                .put("oldest_queued_at", stats.oldestCreatedAt)
+                .put("recent_attempts", recentAttempts());
     }
 
     void export(java.util.function.Consumer<String> callback) {
@@ -308,6 +310,7 @@ final class TelemetryUploader {
                 status = remaining.count == 0
                         ? "Синхронизация завершена · сервер принял все снимки"
                         : "Передано · осталось в очереди: " + remaining.count;
+                recordAttempt(item, result, remaining.count);
                 publish();
                 if (remaining.count > 0) requestDrain(UPLOAD_GAP_MS);
             } catch (RuntimeException e) {
@@ -323,6 +326,8 @@ final class TelemetryUploader {
         try { queue.failed(item.id, error); } catch (RuntimeException ignored) {}
         UploadQueue.Stats stats;
         try { stats = queue.stats(); } catch (RuntimeException e) { stats = new UploadQueue.Stats(1, 0, 0); }
+
+        recordAttempt(item, result, stats.count);
 
         if (result.code == 429) {
             status = "Сервер ограничил скорость · очередь сохранена: " + stats.count;
@@ -341,6 +346,38 @@ final class TelemetryUploader {
         nextAllowedAt = android.os.SystemClock.elapsedRealtime() + retryDelayMs;
         publish();
         requestDrain(retryDelayMs);
+    }
+
+    private org.json.JSONArray recentAttempts() {
+        try {
+            String saved = prefs().getString("recent_attempts", "[]");
+            return new org.json.JSONArray(saved);
+        } catch (Exception ignored) {
+            return new org.json.JSONArray();
+        }
+    }
+
+    private void recordAttempt(UploadQueue.Item item, Attempt result, int queueCount) {
+        org.json.JSONArray attempts = recentAttempts();
+        org.json.JSONObject entry = new org.json.JSONObject();
+        try {
+            entry.put("at", System.currentTimeMillis())
+                    .put("code", result.code)
+                    .put("attempt", item.attempts + 1)
+                    .put("queue_count", queueCount);
+            if (result.code == 0) entry.put("error", errorCategory(result.message));
+            attempts.put(entry);
+            while (attempts.length() > ATTEMPT_LOG_LIMIT) attempts.remove(0);
+            prefs().edit().putString("recent_attempts", attempts.toString()).apply();
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static String errorCategory(String message) {
+        if (message == null || message.isEmpty()) return "network_error";
+        int separator = message.indexOf(':');
+        String category = separator < 0 ? message : message.substring(0, separator);
+        return category.matches("[A-Za-z]{1,48}") ? category : "network_error";
     }
 
     private static final class Attempt {
