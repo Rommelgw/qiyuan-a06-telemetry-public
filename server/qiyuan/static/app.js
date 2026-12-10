@@ -45,18 +45,36 @@ async function latest(){
  renderSnapshot(m,raw?.signals||[],()=>show('startup'));
 }
 function renderPosition(f){
- const link=$('maps');
+ const link=$('maps'),map=$('positionMap');
  link.hidden=!f;
  if(!f){
   $('position').textContent='Точка пока не получена';
   $('positionTime').textContent='';
   link.removeAttribute('href');
+  map.hidden=true;map.replaceChildren();
   return;
  }
  $('position').textContent=f.latitude.toFixed(6)+', '+f.longitude.toFixed(6);
  const stamp=f.fix_time>f.received_at?'Получено '+date(f.received_at):date(f.fix_time);
  $('positionTime').textContent=stamp+' · точность ± '+fmt(f.accuracy_m)+' м';
  link.href='https://yandex.ru/maps/?'+new URLSearchParams({rtext:'~'+f.latitude+','+f.longitude,rtt:'auto'});
+ renderPositionMap(f);
+}
+function renderPositionMap(f){
+ const root=$('positionMap'),svg=positionSvg(f);
+ root.hidden=false;root.replaceChildren(svg);
+}
+function positionSvg(f){
+ const map=svg('svg',{viewBox:'0 0 600 160',role:'img','aria-label':'Схема последнего известного положения автомобиля'});
+ for(let x=40;x<600;x+=80)map.append(svg('line',{x1:x,y1:0,x2:x,y2:160,class:'mapGrid'}));
+ for(let y=0;y<=160;y+=40)map.append(svg('line',{x1:0,y1:y,x2:600,y2:y,class:'mapGrid'}));
+ const accuracy=Math.max(10,Math.min(54,Number(f.accuracy_m)||10));
+ map.append(svg('text',{x:16,y:25,class:'mapNorth'},'N'));
+ map.append(svg('circle',{cx:300,cy:80,r:accuracy,class:'positionAccuracy'}));
+ const marker=svg('circle',{cx:300,cy:80,r:9,class:'positionMarker'});
+ marker.append(svg('title',{},'Автомобиль · '+f.latitude.toFixed(6)+', '+f.longitude.toFixed(6)));
+ map.append(marker,svg('path',{d:'M300 60v40M280 80h40',class:'mapCross'}));
+ return map;
 }
 // OVERVIEW_START
 function overviewRows(signals){
@@ -527,9 +545,11 @@ const tripTime=(time,withDay=true)=>new Date(time*1000).toLocaleString('ru-RU',{
 const tripDateLabel=iso=>iso.split('-').reverse().join('.');
 const kmText=n=>n==null?'—':fmt(n)+' км';
 let tripPeriod='week',tripKind='trips',tripReport=null,tripTicket=0,tripRequest=null,tripLimit=15;
+let routeGeneration=0,routeRequests=new Set();
 $('tripDate').value=$('tripDate').max=utcDay();
 function resetTrips(){
  tripTicket++;tripRequest?.abort();tripRequest=null;tripReport=null;
+ routeGeneration++;for(const request of routeRequests)request.abort();routeRequests.clear();
  $('tripSummary').replaceChildren();$('journeyList').replaceChildren();
  $('tripPeriodLabel').textContent='';$('tripFeed').hidden=$('costBox').hidden=true;
  $('tripPrev').disabled=$('tripNext').disabled=true;
@@ -546,7 +566,11 @@ async function loadTrips(){
   tripReport=d;tripLimit=15;
   $('tripPrev').disabled=d.previous<'2000-01-01';$('tripNext').disabled=d.following>utcDay();
   $('tripPeriodLabel').textContent=tripDateLabel(d.start)+(d.end===d.start?'':' — '+tripDateLabel(d.end))+' · UTC · Снимков: '+d.count;
-  if(!d.count){$('tripSummary').append(text('p','За этот период снимков нет. Выбери другую дату.','muted'));return;}
+  if(!d.count){
+   $('tripSummary').append(text('p',d.stationary_energy_sessions?.length?'Обычных снимков за этот период нет. Ниже показаны отдельные замеры энергии.':'За этот период снимков нет. Выбери другую дату.','muted'));
+   renderStationaryEnergy(d,$('tripSummary'));
+   return;
+  }
   renderTripSummary(d);$('tripFeed').hidden=false;$('costBox').hidden=!d.trips.length;
   renderJourneys();renderCost();
  }catch(e){
@@ -595,6 +619,26 @@ function renderTripSummary(d){
   }
   root.append(text('p','Данные с '+tripTime(d.first)+' по '+tripTime(d.last)+(t.unassigned>0?'. Часть пути прошла без наблюдения.':'.'),'muted'));
  }
+ renderStationaryEnergy(d,root);
+}
+function renderStationaryEnergy(d,root){
+ const sessions=d.stationary_energy_sessions||[];
+ if(!sessions.length)return;
+ const section=text('section','','stationaryEnergy');
+ section.append(text('h2','Прогрев и стоянка'),text('p','Энергия по отдельным замерам после запуска и при стоянке в P.','muted'));
+ const totals=text('div','','stationaryTotals');
+ for(const [label,value,cls] of [['Всего',d.stationary_energy_kwh,'energyTotal'],['На оборудование',d.stationary_aux_kwh,'auxTotal']]){
+  const item=text('div','',cls);item.append(text('small',label),text('strong',fmt(value)+' кВт⋅ч'));totals.append(item);
+ }
+ section.append(totals,text('p','Замеры сохраняются раз в минуту. После выключения мультимедиа последний интервал может не попасть в историю.','note'));
+ const list=text('div','','stationaryList');
+ for(const s of sessions){
+  const row=text('div','','stationaryRow'),left=text('div',''),right=text('div','');
+  left.append(text('strong',tripTime(s.start)),text('small','Наблюдалось: '+duration(s.observed_seconds)+(s.end?' · до '+tripTime(s.end):''));
+  right.append(text('strong',fmt(s.energy_kwh)+' кВт⋅ч'),text('small','оборудование: '+fmt(s.aux_kwh)+' кВт⋅ч'));
+  row.append(left,right);list.append(row);
+ }
+ section.append(list);root.append(section);
 }
 function showTripSample(id,filter='decoded'){
  const b=text('button','Открыть снимок ↗','secondary');
@@ -617,6 +661,10 @@ function journeyCard(t){
  for(const [title,value]of [['Заряд',levels(t.soc)],['Бак',levels(t.fuel)],['Бензин на 100 км',t.liters==null?'—':fmt(t.liters)+' л'],['Энергия на 100 км',t.kwh==null?'—':fmt(t.kwh)+' кВт⋅ч']]){
   const cell=text('div','');cell.append(text('small',title),text('strong',value));params.append(cell);
  }
+ const route=text('section','','tripRoute');route.hidden=true;
+ detail.addEventListener('toggle',()=>{
+  if(detail.open&&!route.dataset.loaded){route.dataset.loaded='true';loadTripRoute(route,t);}
+ });
  const footer=text('div','','tripActions');
  const start=showTripSample(t.first_id),end=showTripSample(t.last_id);
  start.textContent='Первый снимок ↗';end.textContent='Последний снимок ↗';footer.append(start,end);
@@ -632,18 +680,74 @@ function journeyCard(t){
    'Привод '+fmt(t.drive_kwh)+' · Оборудование '+fmt(t.aux_kwh)+' кВт⋅ч');
   detail.append(grid);
  }
- detail.append(footer);return detail;
+ detail.append(route,footer);return detail;
+}
+async function loadTripRoute(root,trip){
+ const token=routeGeneration,controller=new AbortController();routeRequests.add(controller);
+ root.hidden=false;root.replaceChildren(text('p','Загружаю GPS-точки поездки…','muted'));
+ try{
+  const data=await api('/api/route',{device:$('device').value,start:trip.start,end:trip.end,points:400},controller.signal);
+  if(token!==routeGeneration||controller.signal.aborted)return;
+  renderTripRoute(root,data.points||[]);
+ }catch(error){
+  if(token!==routeGeneration||error.name==='AbortError')return;
+  root.replaceChildren(text('p','Не удалось загрузить маршрут. Попробуй обновить страницу.','note'));
+ }finally{routeRequests.delete(controller);}
+}
+function routePoints(points){
+ return points.filter(p=>Number.isFinite(p.latitude)&&Number.isFinite(p.longitude)).filter((p,i,a)=>!i||p.latitude!==a[i-1].latitude||p.longitude!==a[i-1].longitude);
+}
+function renderTripRoute(root,rawPoints){
+ const points=routePoints(rawPoints);
+ if(points.length<2){root.replaceChildren(text('p','Для этой поездки недостаточно GPS-точек.','muted'));return;}
+ const width=640,height=300,padding=30,mean=points.reduce((n,p)=>n+p.latitude,0)/points.length*Math.PI/180;
+ const coords=points.map(p=>({p,x:p.longitude*Math.cos(mean),y:p.latitude}));
+ let minX=Math.min(...coords.map(p=>p.x)),maxX=Math.max(...coords.map(p=>p.x)),minY=Math.min(...coords.map(p=>p.y)),maxY=Math.max(...coords.map(p=>p.y));
+ const grow=(min,max)=>{const span=Math.max(max-min,.00003),extra=span*.13;return [min-extra,max+extra];};
+ [minX,maxX]=grow(minX,maxX);[minY,maxY]=grow(minY,maxY);
+ const scale=Math.min((width-padding*2)/(maxX-minX),(height-padding*2)/(maxY-minY));
+ const x=c=>padding+(c.x-minX)*scale,y=c=>height-padding-(c.y-minY)*scale;
+ const map=svg('svg',{viewBox:'0 0 '+width+' '+height,role:'img','aria-label':'Маршрут поездки по GPS-точкам'});
+ for(let i=1;i<5;i++){
+  const vx=padding+i*(width-padding*2)/5,vy=padding+i*(height-padding*2)/5;
+  map.append(svg('line',{x1:vx,y1:padding,x2:vx,y2:height-padding,class:'mapGrid'}),svg('line',{x1:padding,y1:vy,x2:width-padding,y2:vy,class:'mapGrid'}));
+ }
+ map.append(svg('path',{d:coords.map((c,i)=>(i?'L':'M')+x(c).toFixed(1)+' '+y(c).toFixed(1)).join(' '),class:'routePath'}));
+ const marker=(c,cls,label)=>{const dot=svg('circle',{cx:x(c),cy:y(c),r:8,class:cls});dot.append(svg('title',{},label));map.append(dot);};
+ marker(coords[0],'routeStart','Старт · '+date(points[0].time));marker(coords.at(-1),'routeEnd','Финиш · '+date(points.at(-1).time));
+ const candidates=coords.map((c,i)=>({c,i})).filter(({i})=>i>0&&i<coords.length-1&&points[i].speed_kmh>10);
+ const labels=candidates.length<=6?candidates:Array.from({length:6},(_,i)=>candidates[Math.round(i*(candidates.length-1)/5)]).filter((v,i,a)=>!i||v.i!==a[i-1].i);
+ for(const {c,i} of labels){
+  const speed=fmt(points[i].speed_kmh),label=svg('text',{x:x(c),y:y(c)-13,class:'routeSpeed','text-anchor':'middle'},speed);
+  label.append(svg('title',{},date(points[i].time)+' · '+speed+' км/ч'));map.append(label);
+ }
+ const legend=text('div','','routeLegend');
+ legend.append(text('span','Старт · '+tripTime(points[0].time),'routeLegendStart'),text('span','Финиш · '+tripTime(points.at(-1).time),'routeLegendEnd'),text('span','GPS-точек: '+points.length));
+ root.replaceChildren(text('h3','Маршрут по GPS'),map,legend);
 }
 function fillCard(f){
+ const charge=f.kind==='charge',delta=Math.max(0,f.after-f.before),estimate=charge?delta*28.39/100:delta*60.8/100;
  const item=text('div','','fillRow'),label=text('div','');
- label.append(text('strong',f.kind==='charge'?'Возможная зарядка':'Возможная заправка'),text('small',tripTime(f.start)+' — '+tripTime(f.end)));
- item.append(label,text('strong',fmt(f.before)+' → '+fmt(f.after)+' %','distance'),showTripSample(f.sample_id));return item;
+ label.append(text('strong',charge?'Возможная зарядка':'Возможная заправка'),text('small',tripTime(f.start)+' — '+tripTime(f.end)+' · ≈ '+duration(f.end-f.start)));
+ const value=text('div','','fillAmount');
+ value.append(text('strong','+'+fmt(delta)+' %','distance'),text('small','≈ '+fmt(estimate)+' '+(charge?'кВт⋅ч в батарею':'л в бак')));
+ item.append(label,value,showTripSample(f.sample_id));return item;
+}
+function renderFillsSummary(items,list){
+ const charges=items.filter(f=>f.kind==='charge'),fuels=items.filter(f=>f.kind!=='charge');
+ const total=(rows,capacity)=>rows.reduce((sum,f)=>sum+Math.max(0,f.after-f.before)*capacity/100,0);
+ const summary=text('div','','fillsSummary');
+ for(const [label,rows,value,cls] of [['Заряжено в батарею',charges,total(charges,28.39),'chargeFill'],['Заправлено',fuels,total(fuels,60.8),'fuelFill']]){
+  const cell=text('div','',cls);cell.append(text('small',label+' · '+rows.length),text('strong',rows.length?'≈ '+fmt(value)+' '+(cls==='chargeFill'?'кВт⋅ч':'л'):'—'));summary.append(cell);
+ }
+ list.append(summary);
 }
 function renderJourneys(){
  if(!tripReport)return;
  const items=tripReport[tripKind],list=$('journeyList'),fills=tripKind==='fills';
  list.replaceChildren();$('fillHint').hidden=!fills;
  $('tripCount').textContent='За период: '+items.length;
+ if(fills)renderFillsSummary(items,list);
  for(const t of items.slice(0,tripLimit))list.append(fills?fillCard(t):journeyCard(t));
  if(!items.length)list.append(text('p',fills?'В полученных снимках нет заметного пополнения заряда или топлива.':'Не удалось выделить поездку по изменению одометра.','muted'));
  $('moreTrips').hidden=items.length<=tripLimit;
