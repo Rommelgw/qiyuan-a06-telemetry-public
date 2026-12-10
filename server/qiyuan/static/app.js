@@ -634,7 +634,7 @@ function renderStationaryEnergy(d,root){
  const list=text('div','','stationaryList');
  for(const s of sessions){
   const row=text('div','','stationaryRow'),left=text('div',''),right=text('div','');
-  left.append(text('strong',tripTime(s.start)),text('small','Наблюдалось: '+duration(s.observed_seconds)+(s.end?' · до '+tripTime(s.end):''));
+  left.append(text('strong',tripTime(s.start)),text('small','Наблюдалось: '+duration(s.observed_seconds)+(s.end?' · до '+tripTime(s.end):'')));
   right.append(text('strong',fmt(s.energy_kwh)+' кВт⋅ч'),text('small','оборудование: '+fmt(s.aux_kwh)+' кВт⋅ч'));
   row.append(left,right);list.append(row);
  }
