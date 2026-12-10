@@ -3,25 +3,38 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
-if [[ $# -ne 1 || -z $1 ]]; then
-    echo "Usage: A06_KEYSTORE=/path/release.p12 A06_KEY_ALIAS=release A06_KEYSTORE_PASSWORD=... $0 'Release notes'" >&2
+if [[ $# -gt 1 ]]; then
+    echo "Usage: $0 ['Release notes']" >&2
     exit 64
 fi
 
-: "${ANDROID_SDK_ROOT:?Set ANDROID_SDK_ROOT}"
-: "${A06_KEYSTORE:?Set A06_KEYSTORE}"
-: "${A06_KEY_ALIAS:?Set A06_KEY_ALIAS}"
-: "${A06_KEYSTORE_PASSWORD:?Set A06_KEYSTORE_PASSWORD}"
+ANDROID_SDK_ROOT=/opt/android-sdk
+A06_KEYSTORE=/root/.a06-signing/release.p12
+A06_KEY_ALIAS=release
+update_dir=${A06_UPDATE_DIR:-/var/www/a06-update}
+tools="$ANDROID_SDK_ROOT/build-tools/36.0.0"
+apksigner="$tools/apksigner"
+
+if [[ -n ${1:-} ]]; then
+    notes=$1
+else
+    read -r -p "Описание изменений (можно оставить пустым): " notes
+fi
+read -r -s -p "Пароль ключа подписи: " A06_KEYSTORE_PASSWORD
+echo
+export A06_KEYSTORE_PASSWORD
+cleanup() {
+    unset A06_KEYSTORE_PASSWORD
+    if [[ -n ${stage:-} ]]; then
+        rm -rf -- "$stage"
+    fi
+}
+trap cleanup EXIT
 
 if [[ ! -f $A06_KEYSTORE ]]; then
     echo "Signing keystore not found: $A06_KEYSTORE" >&2
     exit 66
 fi
-
-notes=$1
-update_dir=${A06_UPDATE_DIR:-/var/www/a06-update}
-tools="$ANDROID_SDK_ROOT/build-tools/36.0.0"
-apksigner="$tools/apksigner"
 
 if [[ ! -x $apksigner ]]; then
     echo "apksigner not found: $apksigner" >&2
@@ -56,14 +69,9 @@ fi
 
 mkdir -p -- "$update_dir"
 stage=$(mktemp -d "$update_dir/.publish.XXXXXX")
-trap 'rm -rf -- "${stage:-}"' EXIT
 
 signed="$stage/qiyuan-a06-telemetry-$version_name.apk"
-key_pass_args=()
-if [[ -n ${A06_KEY_PASSWORD:-} ]]; then
-    key_pass_args=(--key-pass env:A06_KEY_PASSWORD)
-fi
-"$apksigner" sign --ks "$A06_KEYSTORE" --ks-key-alias "$A06_KEY_ALIAS" --ks-pass env:A06_KEYSTORE_PASSWORD "${key_pass_args[@]}" --out "$signed" "$unsigned"
+"$apksigner" sign --ks "$A06_KEYSTORE" --ks-key-alias "$A06_KEY_ALIAS" --ks-pass env:A06_KEYSTORE_PASSWORD --key-pass env:A06_KEYSTORE_PASSWORD --out "$signed" "$unsigned"
 "$apksigner" verify --verbose --print-certs "$signed"
 
 apk_name=$(basename "$signed")
