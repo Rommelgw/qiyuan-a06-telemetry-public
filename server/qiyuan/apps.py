@@ -117,7 +117,7 @@ def view_app(db_path=None,hosts=None):
             return Response(status_code=403)
         try:r=await call_next(request)
         except (sqlite3.Error,OSError):return Response('Временно нет доступа к базе',status_code=503)
-        r.headers.update({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin','Content-Security-Policy':"default-src 'self'; script-src 'self' https://api-maps.yandex.ru https://*.maps.yandex.net https://yastatic.net; style-src 'self' 'unsafe-inline' https://api-maps.yandex.ru https://yastatic.net; connect-src 'self' https://api-maps.yandex.ru https://*.maps.yandex.net https://yastatic.net; img-src 'self' data: blob: https://api-maps.yandex.ru https://*.maps.yandex.net; font-src 'self' data: https://api-maps.yandex.ru https://*.maps.yandex.net; worker-src 'self' blob: data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"})
+        r.headers.update({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin','Content-Security-Policy':"default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://api-maps.yandex.ru https://*.maps.yandex.net https://yastatic.net; style-src 'self' 'unsafe-inline' https://api-maps.yandex.ru https://yastatic.net; connect-src 'self' https://api-maps.yandex.ru https://*.maps.yandex.net https://yastatic.net; img-src 'self' data: blob: https://api-maps.yandex.ru https://*.maps.yandex.net; font-src 'self' data: https://api-maps.yandex.ru https://*.maps.yandex.net; worker-src 'self' blob: data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"})
         return r
     def query(sql,args=()):
         db=connect(path,True)
