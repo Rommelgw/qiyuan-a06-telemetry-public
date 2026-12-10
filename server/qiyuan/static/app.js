@@ -87,7 +87,9 @@ async function renderYandexMap(root,options){
   const {YMap,YMapDefaultSchemeLayer,YMapDefaultFeaturesLayer,YMapFeature,YMapMarker}=ymaps;
   const canvas=text('div','','yandexMap');root.replaceChildren(canvas);
   root._yandexMap?.destroy?.();
-  const map=new YMap(canvas,{location:options.location,showScaleInCopyrights:true},[new YMapDefaultSchemeLayer({}),new YMapDefaultFeaturesLayer({})]);
+  const map=new YMap(canvas,{location:options.location,showScaleInCopyrights:true});
+  map.addChild(new YMapDefaultSchemeLayer({}));
+  map.addChild(new YMapDefaultFeaturesLayer({}));
   root._yandexMap=map;
   if(options.route)map.addChild(new YMapFeature({geometry:{type:'LineString',coordinates:options.route},style:{stroke:[{color:'#d6fa84',width:5}]}}));
   for(const marker of options.markers||[])map.addChild(new YMapMarker({coordinates:marker.coordinates},mapPin(marker.kind,marker.label)));
