@@ -586,14 +586,15 @@ async function loadTrips(){
   const d=await api('/api/trips',{device,day,period:tripPeriod},tripRequest.signal);
   if(ticket!==tripTicket)return;
   tripReport=d;tripLimit=15;
+  const gpsTrips=d.trips.filter(t=>t.gps_only).length;
   $('tripPrev').disabled=d.previous<'2000-01-01';$('tripNext').disabled=d.following>utcDay();
-  $('tripPeriodLabel').textContent=tripDateLabel(d.start)+(d.end===d.start?'':' — '+tripDateLabel(d.end))+' · UTC · Снимков: '+d.count;
-  if(!d.count){
-   $('tripSummary').append(text('p',d.stationary_energy_sessions?.length?'Обычных снимков за этот период нет. Ниже показаны отдельные замеры энергии.':'За этот период снимков нет. Выбери другую дату.','muted'));
+  $('tripPeriodLabel').textContent=tripDateLabel(d.start)+(d.end===d.start?'':' — '+tripDateLabel(d.end))+' · UTC · Снимков: '+d.count+(gpsTrips?' · GPS-маршрутов: '+gpsTrips:'');
+  if(!d.count&&!d.trips.length){
+   $('tripSummary').append(text('p',d.stationary_energy_sessions?.length?'Обычных снимков и GPS-маршрутов за этот период нет. Ниже показаны отдельные замеры энергии.':'За этот период снимков и GPS-маршрутов нет. Выбери другую дату.','muted'));
    renderStationaryEnergy(d,$('tripSummary'));
    return;
   }
-  renderTripSummary(d);$('tripFeed').hidden=false;$('costBox').hidden=!d.trips.length;
+  renderTripSummary(d);$('tripFeed').hidden=false;$('costBox').hidden=!d.trips.some(t=>!t.gps_only);
   renderJourneys();renderCost();
  }catch(e){
   if(ticket!==tripTicket||e.name==='AbortError')return;
@@ -674,22 +675,26 @@ function journeyCard(t){
  const detail=text('details','','journey'),line=text('summary','');
  const when=text('div','');
  const sameDay=Math.floor(t.start/86400)===Math.floor(t.end/86400);
- when.append(text('strong',tripTime(t.start)+' — '+tripTime(t.end,!sameDay)),text('small','≈ '+duration(t.end-t.start)+' · Замеров: '+t.count+(t.parked?' · Парковка':'')));
+ when.append(text('strong',tripTime(t.start)+' — '+tripTime(t.end,!sameDay)),text('small',t.gps_only?'GPS-точек: '+t.count+' · Показания автомобиля не получены':'≈ '+duration(t.end-t.start)+' · Замеров: '+t.count+(t.parked?' · Парковка':'')));
  const share=text('div','','tripMini');
- if(t.ev!=null&&t.ice!=null)share.append(text('span','Электро '+kmText(t.ev)),text('span','ДВС '+kmText(t.ice)));
- line.append(when,share,text('strong',kmText(t.km),'distance'));detail.append(line);
+ if(t.gps_only)share.append(text('span','Только GPS'));
+ else if(t.ev!=null&&t.ice!=null)share.append(text('span','Электро '+kmText(t.ev)),text('span','ДВС '+kmText(t.ice)));
+ line.append(when,share,text('strong',t.gps_only?'GPS-маршрут':kmText(t.km),'distance'));detail.append(line);
  const params=text('div','','journeyStats');
- const levels=a=>a.map(n=>n==null?'—':fmt(n)+' %').join(' → ');
- for(const [title,value]of [['Заряд',levels(t.soc)],['Бак',levels(t.fuel)],['Бензин на 100 км',t.liters==null?'—':fmt(t.liters)+' л'],['Энергия на 100 км',t.kwh==null?'—':fmt(t.kwh)+' кВт⋅ч']]){
-  const cell=text('div','');cell.append(text('small',title),text('strong',value));params.append(cell);
+ if(t.gps_only){
+  for(const [title,value] of [['Источник','GPS-маршрут'],['Пробег и расход','Нет показаний автомобиля']]){
+   const cell=text('div','');cell.append(text('small',title),text('strong',value));params.append(cell);
+  }
+ }else{
+  const levels=a=>a.map(n=>n==null?'—':fmt(n)+' %').join(' → ');
+  for(const [title,value]of [['Заряд',levels(t.soc)],['Бак',levels(t.fuel)],['Бензин на 100 км',t.liters==null?'—':fmt(t.liters)+' л'],['Энергия на 100 км',t.kwh==null?'—':fmt(t.kwh)+' кВт⋅ч']]){
+   const cell=text('div','');cell.append(text('small',title),text('strong',value));params.append(cell);
+  }
  }
  const route=text('section','','tripRoute');route.hidden=true;
  detail.addEventListener('toggle',()=>{
   if(detail.open&&!route.dataset.loaded){route.dataset.loaded='true';loadTripRoute(route,t);}
  });
- const footer=text('div','','tripActions');
- const start=showTripSample(t.first_id),end=showTripSample(t.last_id);
- start.textContent='Первый снимок ↗';end.textContent='Последний снимок ↗';footer.append(start,end);
  detail.append(params);
  if(t.fuel_delta!=null||t.energy_delta!=null){
   const grid=text('div','','usageGrid');
@@ -702,7 +707,14 @@ function journeyCard(t){
    'Привод '+fmt(t.drive_kwh)+' · Оборудование '+fmt(t.aux_kwh)+' кВт⋅ч');
   detail.append(grid);
  }
- detail.append(route,footer);return detail;
+ detail.append(route);
+ if(!t.gps_only){
+  const footer=text('div','','tripActions');
+  const start=showTripSample(t.first_id),end=showTripSample(t.last_id);
+  start.textContent='Первый снимок ↗';end.textContent='Последний снимок ↗';footer.append(start,end);
+  detail.append(footer);
+ }
+ return detail;
 }
 async function loadTripRoute(root,trip){
  const token=routeGeneration,controller=new AbortController();routeRequests.add(controller);

@@ -4,6 +4,8 @@ from datetime import date, datetime, timedelta, timezone
 import json
 import math
 
+from .core import Invalid, timestamp
+
 GAP = 20 * 60
 PARK_PAUSE = 10 * 60
 
@@ -141,6 +143,41 @@ def summarize(rows, parked, off, previous=None):
                 fills=sorted(fills,key=lambda f:f['end'],reverse=True))
 
 
+def gps_only_trips(points, trips):
+    """Return route segments unsupported by odometer-bearing snapshots."""
+    points = sorted((point for point in points
+                     if number(point.get('time')) and number(point.get('latitude'))
+                     and number(point.get('longitude'))), key=lambda point: point['time'])
+    segments = []
+    current = []
+    for point in points:
+        if current and point['time'] - current[-1]['time'] > GAP:
+            segments.append(current)
+            current = []
+        if not current or (point['time'], point['latitude'], point['longitude']) != (
+                current[-1]['time'], current[-1]['latitude'], current[-1]['longitude']):
+            current.append(point)
+    if current:
+        segments.append(current)
+
+    result = []
+    for segment in segments:
+        start, end = segment[0]['time'], segment[-1]['time']
+        if len(segment) < 2 or start >= end:
+            continue
+        if all(point['latitude'] == segment[0]['latitude'] and point['longitude'] == segment[0]['longitude']
+               for point in segment[1:]):
+            continue
+        if any(start < trip['end'] and end > trip['start'] for trip in trips):
+            continue
+        result.append(dict(
+            start=start, end=end, count=len(segment), gps_only=True, parked=False,
+            first_id=None, last_id=None, km=None, ev=None, ice=None,
+            soc=[None, None], fuel=[None, None],
+        ))
+    return result
+
+
 def consumption(sample):
     # Mirror the two trip counters in signal-guide.js. Ignore sentinels and empty packets.
     rates = {}
@@ -237,6 +274,28 @@ def stationary_energy_sessions(rows):
     return sorted(sessions, key=lambda session: session['end'], reverse=True)
 
 
+def route_points(rows, start, end):
+    points = []
+    for row in rows:
+        try:
+            batch = json.loads(row['metadata']).get('route_points', [])
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(batch, list):
+            continue
+        for point in batch:
+            if not isinstance(point, dict):
+                continue
+            try:
+                captured = timestamp(point.get('captured_at'))
+            except Invalid:
+                continue
+            latitude, longitude = point.get('latitude'), point.get('longitude')
+            if start <= captured < end and number(latitude) and number(longitude):
+                points.append(dict(time=captured, latitude=latitude, longitude=longitude))
+    return points
+
+
 def report(query, device, day, period, zone=timezone.utc):
     first, last = calendar_bounds(day,period)
     start, end = [datetime.combine(d,datetime.min.time(),tzinfo=zone).timestamp() for d in (first,last)]
@@ -256,10 +315,21 @@ def report(query, device, day, period, zone=timezone.utc):
     previous = dict(json.loads(prior[0]['metrics']),time=prior[0]['captured'],sample_id=prior[0]['sample_id']) if prior else None
     data = summarize(rows,{e['sample_id'] for e in events if e['kind']=='parked'},
                      [e['observed'] for e in events if e['kind']=='vehicle_off'], previous)
+    route_rows = query("""SELECT metadata FROM messages
+                         WHERE device=? AND kind='route' AND observed>=? AND observed<?
+                         ORDER BY observed,id LIMIT 3000""", args)
+    gps_trips = gps_only_trips(route_points(route_rows, start, end), data['trips'])
+    if gps_trips:
+        data['trips'] = sorted([*data['trips'], *gps_trips], key=lambda trip: trip['end'], reverse=True)
+        times = [value for value in (data['first'], data['last']) if value is not None]
+        times.extend(value for trip in gps_trips for value in (trip['start'], trip['end']))
+        data['first'], data['last'] = min(times), max(times)
     # Look up only the two endpoint packets per trip.
-    by_id = {t['last_id']:t for t in data['trips']}
+    ordinary_trips = [trip for trip in data['trips'] if not trip.get('gps_only')]
+    by_id = {t['last_id']:t for t in ordinary_trips}
     counters = {}
-    ids = list(dict.fromkeys(sid for t in data['trips'] for sid in (t['first_id'],t['last_id'])))
+    ids = list(dict.fromkeys(sid for trip in ordinary_trips
+                             for sid in (trip['first_id'], trip['last_id'])))
     for i in range(0,len(ids),24):
         batch = ids[i:i+24]
         for r in query('SELECT sample_id,raw FROM samples WHERE device=? AND sample_id IN ('+
@@ -269,7 +339,7 @@ def report(query, device, day, period, zone=timezone.utc):
             counters[sid]=trip_counters(sample)
             if sid in by_id:
                 by_id[sid].update(consumption(sample))
-    for trip in data['trips']:
+    for trip in ordinary_trips:
         trip.update(trip_usage(counters.get(trip['first_id'],{}),counters.get(trip['last_id'],{})))
     energy_rows = query("""SELECT m.boot,m.metadata,s.sample_id,s.captured,s.raw
                          FROM messages m JOIN samples s ON s.device=m.device AND s.sample_id=m.sample_id

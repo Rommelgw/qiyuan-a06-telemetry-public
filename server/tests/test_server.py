@@ -385,6 +385,31 @@ def test_route_prefers_dedicated_gps_points_with_speed(setup):
         dict(time=now-10,latitude=55.7510,longitude=37.6110,accuracy_m=6,speed_kmh=47),
     ]
 
+def test_gps_only_trips_are_separate_and_do_not_expose_coordinates(setup):
+    from qiyuan.trips import GAP,gps_only_trips
+    db,_,_,_,_,view=setup
+    start=datetime(2026,1,1,tzinfo=timezone.utc).timestamp()
+
+    def add_route(offset):
+        route=packet()
+        route.pop('sample')
+        route.update(event_kind='route',observed_at=datetime.fromtimestamp(start+offset+60,timezone.utc).isoformat(),route_points=[
+            dict(captured_at=datetime.fromtimestamp(start+offset,timezone.utc).isoformat(),latitude=55.7500,longitude=37.6100,accuracy_m=5,speed_kmh=18),
+            dict(captured_at=datetime.fromtimestamp(start+offset+60,timezone.utc).isoformat(),latitude=55.7510,longitude=37.6110,accuracy_m=5,speed_kmh=24),
+        ])
+        save(db,route)
+
+    add_route(60)
+    add_route(120+GAP+1)
+    response=view.get('/api/trips',params=dict(device='test-car',period='day',day='2026-01-01',tz='UTC'))
+    report=response.json()
+    assert report['count']==0 and len(report['trips'])==2 and 'latitude' not in response.text
+    assert all(trip['gps_only'] and trip['km'] is None and trip['ev'] is None and trip['ice'] is None
+               and trip['soc']==[None,None] and trip['fuel']==[None,None] for trip in report['trips'])
+    points=[dict(time=start+60,latitude=55.75,longitude=37.61),dict(time=start+120,latitude=55.751,longitude=37.611)]
+    assert not gps_only_trips(points,[dict(start=start+90,end=start+180)])
+
+
 def test_trips_private_calendar_and_consumption(setup):
     from datetime import timedelta
     db,_,_,_,ingest,view=setup
