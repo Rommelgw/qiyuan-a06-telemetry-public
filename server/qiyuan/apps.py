@@ -117,7 +117,7 @@ def view_app(db_path=None,hosts=None):
             return Response(status_code=403)
         try:r=await call_next(request)
         except (sqlite3.Error,OSError):return Response('Временно нет доступа к базе',status_code=503)
-        r.headers.update({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"})
+        r.headers.update({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin','Content-Security-Policy':"default-src 'self'; script-src 'self' https://api-maps.yandex.ru; style-src 'self' 'unsafe-inline' https://api-maps.yandex.ru; connect-src 'self' https://api-maps.yandex.ru https://*.maps.yandex.net; img-src 'self' data: blob: https://api-maps.yandex.ru https://*.maps.yandex.net; font-src 'self' data: https://api-maps.yandex.ru https://*.maps.yandex.net; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"})
         return r
     def query(sql,args=()):
         db=connect(path,True)
@@ -137,6 +137,11 @@ def view_app(db_path=None,hosts=None):
     def css():return FileResponse(STATIC/'style.css',media_type='text/css')
     @app.get('/api/devices')
     def devices():return [r[0] for r in query('SELECT device FROM current_state ORDER BY device')]
+    @app.get('/api/map-config')
+    def map_config():
+        key=os.environ.get('YANDEX_MAPS_JS_API_KEY','').strip()
+        return {'enabled':bool(key),'key':key}
+
     @app.get('/api/latest')
     def latest(device:str=Query(min_length=1,max_length=80)):
         rows=query('SELECT m.* FROM current_state c JOIN messages m ON m.id=c.message_row WHERE c.device=?',(device,))

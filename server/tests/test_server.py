@@ -36,6 +36,18 @@ def test_roundtrip_and_read_boundary(setup):
     assert view.get('/api/latest?device=test-car',headers={'Origin':'https://evil.example'}).status_code==403
     with connect(db,True) as c:
         with pytest.raises(sqlite3.OperationalError):c.execute('DELETE FROM messages')
+
+def test_map_config_uses_runtime_environment_only(setup,monkeypatch):
+    *_,view=setup
+    monkeypatch.delenv('YANDEX_MAPS_JS_API_KEY',raising=False)
+    disabled=view.get('/api/map-config')
+    assert disabled.json()=={'enabled':False,'key':''}
+    monkeypatch.setenv('YANDEX_MAPS_JS_API_KEY','test-web-map-key')
+    enabled=view.get('/api/map-config')
+    assert enabled.json()=={'enabled':True,'key':'test-web-map-key'}
+    csp=enabled.headers['content-security-policy']
+    assert 'script-src' in csp and 'https://api-maps.yandex.ru' in csp
+
 @pytest.mark.parametrize('change',[{'aud':'wrong'},{'iss':'other'},{'exp':1},{'iat':int(time.time())+10000,'exp':int(time.time())+10120},{'exp':int(time.time())+10000},{'schema_version':2},{'event_kind':'vehicle_off','ignition':4},{'interval_seconds':1},{'event_seq':True},{'jti':'bad'}])
 def test_invalid_claims(setup,change):
     db,kp,key,sign,ingest,view=setup;p=packet();p.update(change)

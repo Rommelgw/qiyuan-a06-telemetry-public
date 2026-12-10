@@ -60,21 +60,43 @@ function renderPosition(f){
  link.href='https://yandex.ru/maps/?'+new URLSearchParams({rtext:'~'+f.latitude+','+f.longitude,rtt:'auto'});
  renderPositionMap(f);
 }
-function renderPositionMap(f){
- const root=$('positionMap'),svg=positionSvg(f);
- root.hidden=false;root.replaceChildren(svg);
+let yandexMapsPromise=null;
+async function yandexMaps(){
+ if(window.ymaps3){await window.ymaps3.ready;return window.ymaps3;}
+ if(!yandexMapsPromise)yandexMapsPromise=(async()=>{
+  const config=await api('/api/map-config');
+  if(!config.enabled)throw Error('Карта пока не настроена.');
+  const script=document.createElement('script');
+  script.src='https://api-maps.yandex.ru/v3/?'+new URLSearchParams({apikey:config.key,lang:'ru_RU'});
+  script.async=true;
+  const loaded=new Promise((resolve,reject)=>{script.onload=resolve;script.onerror=()=>reject(Error('Не удалось загрузить Яндекс Карты.'));});
+  document.head.append(script);await loaded;await window.ymaps3.ready;return window.ymaps3;
+ })().catch(error=>{yandexMapsPromise=null;throw error;});
+ return yandexMapsPromise;
 }
-function positionSvg(f){
- const map=svg('svg',{viewBox:'0 0 600 160',role:'img','aria-label':'Схема последнего известного положения автомобиля'});
- for(let x=40;x<600;x+=80)map.append(svg('line',{x1:x,y1:0,x2:x,y2:160,class:'mapGrid'}));
- for(let y=0;y<=160;y+=40)map.append(svg('line',{x1:0,y1:y,x2:600,y2:y,class:'mapGrid'}));
- const accuracy=Math.max(10,Math.min(54,Number(f.accuracy_m)||10));
- map.append(svg('text',{x:16,y:25,class:'mapNorth'},'N'));
- map.append(svg('circle',{cx:300,cy:80,r:accuracy,class:'positionAccuracy'}));
- const marker=svg('circle',{cx:300,cy:80,r:9,class:'positionMarker'});
- marker.append(svg('title',{},'Автомобиль · '+f.latitude.toFixed(6)+', '+f.longitude.toFixed(6)));
- map.append(marker,svg('path',{d:'M300 60v40M280 80h40',class:'mapCross'}));
- return map;
+function mapPin(kind,label){
+ const labels={start:'Старт',finish:'Финиш',vehicle:'Автомобиль'};
+ const pin=text('div',labels[kind]||'Точка','mapPin '+kind);
+ pin.title=label;return pin;
+}
+async function renderYandexMap(root,options){
+ root.replaceChildren(text('p','Загружаю карту…','muted'));
+ try{
+  const ymaps=await yandexMaps();
+  const {YMap,YMapDefaultSchemeLayer,YMapDefaultFeaturesLayer,YMapFeature,YMapMarker}=ymaps;
+  const canvas=text('div','','yandexMap');root.replaceChildren(canvas);
+  root._yandexMap?.destroy?.();
+  const map=new YMap(canvas,{location:options.location,showScaleInCopyrights:true},[new YMapDefaultSchemeLayer({}),new YMapDefaultFeaturesLayer({})]);
+  root._yandexMap=map;
+  if(options.route)map.addChild(new YMapFeature({geometry:{type:'LineString',coordinates:options.route},style:{stroke:[{color:'#d6fa84',width:5}]}}));
+  for(const marker of options.markers||[])map.addChild(new YMapMarker({coordinates:marker.coordinates},mapPin(marker.kind,marker.label)));
+ }catch(error){
+  root.replaceChildren(text('p',error.message,'note'));
+ }
+}
+function renderPositionMap(f){
+ const root=$('positionMap');root.hidden=false;
+ renderYandexMap(root,{location:{center:[f.longitude,f.latitude],zoom:15},markers:[{coordinates:[f.longitude,f.latitude],kind:'vehicle',label:'Автомобиль · '+f.latitude.toFixed(6)+', '+f.longitude.toFixed(6)}]});
 }
 // OVERVIEW_START
 function overviewRows(signals){
@@ -700,30 +722,19 @@ function routePoints(points){
 function renderTripRoute(root,rawPoints){
  const points=routePoints(rawPoints);
  if(points.length<2){root.replaceChildren(text('p','Для этой поездки недостаточно GPS-точек.','muted'));return;}
- const width=640,height=300,padding=30,mean=points.reduce((n,p)=>n+p.latitude,0)/points.length*Math.PI/180;
- const coords=points.map(p=>({p,x:p.longitude*Math.cos(mean),y:p.latitude}));
- let minX=Math.min(...coords.map(p=>p.x)),maxX=Math.max(...coords.map(p=>p.x)),minY=Math.min(...coords.map(p=>p.y)),maxY=Math.max(...coords.map(p=>p.y));
- const grow=(min,max)=>{const span=Math.max(max-min,.00003),extra=span*.13;return [min-extra,max+extra];};
- [minX,maxX]=grow(minX,maxX);[minY,maxY]=grow(minY,maxY);
- const scale=Math.min((width-padding*2)/(maxX-minX),(height-padding*2)/(maxY-minY));
- const x=c=>padding+(c.x-minX)*scale,y=c=>height-padding-(c.y-minY)*scale;
- const map=svg('svg',{viewBox:'0 0 '+width+' '+height,role:'img','aria-label':'Маршрут поездки по GPS-точкам'});
- for(let i=1;i<5;i++){
-  const vx=padding+i*(width-padding*2)/5,vy=padding+i*(height-padding*2)/5;
-  map.append(svg('line',{x1:vx,y1:padding,x2:vx,y2:height-padding,class:'mapGrid'}),svg('line',{x1:padding,y1:vy,x2:width-padding,y2:vy,class:'mapGrid'}));
- }
- map.append(svg('path',{d:coords.map((c,i)=>(i?'L':'M')+x(c).toFixed(1)+' '+y(c).toFixed(1)).join(' '),class:'routePath'}));
- const marker=(c,cls,label)=>{const dot=svg('circle',{cx:x(c),cy:y(c),r:8,class:cls});dot.append(svg('title',{},label));map.append(dot);};
- marker(coords[0],'routeStart','Старт · '+date(points[0].time));marker(coords.at(-1),'routeEnd','Финиш · '+date(points.at(-1).time));
- const candidates=coords.map((c,i)=>({c,i})).filter(({i})=>i>0&&i<coords.length-1&&points[i].speed_kmh>10);
- const labels=candidates.length<=6?candidates:Array.from({length:6},(_,i)=>candidates[Math.round(i*(candidates.length-1)/5)]).filter((v,i,a)=>!i||v.i!==a[i-1].i);
- for(const {c,i} of labels){
-  const speed=fmt(points[i].speed_kmh),label=svg('text',{x:x(c),y:y(c)-13,class:'routeSpeed','text-anchor':'middle'},speed);
-  label.append(svg('title',{},date(points[i].time)+' · '+speed+' км/ч'));map.append(label);
- }
+ const route=points.map(p=>[p.longitude,p.latitude]);
+ const latitudes=points.map(p=>p.latitude),longitudes=points.map(p=>p.longitude);
+ const minLat=Math.min(...latitudes),maxLat=Math.max(...latitudes),minLon=Math.min(...longitudes),maxLon=Math.max(...longitudes);
+ const samePlace=Math.abs(maxLat-minLat)<.00002&&Math.abs(maxLon-minLon)<.00002;
+ const location=samePlace?{center:route[0],zoom:16}:{bounds:[[minLon,minLat],[maxLon,maxLat]]};
  const legend=text('div','','routeLegend');
  legend.append(text('span','Старт · '+tripTime(points[0].time),'routeLegendStart'),text('span','Финиш · '+tripTime(points.at(-1).time),'routeLegendEnd'),text('span','GPS-точек: '+points.length));
+ const map=text('div','','routeMap');
  root.replaceChildren(text('h3','Маршрут по GPS'),map,legend);
+ renderYandexMap(map,{location,route,markers:[
+  {coordinates:route[0],kind:'start',label:'Старт · '+date(points[0].time)},
+  {coordinates:route.at(-1),kind:'finish',label:'Финиш · '+date(points.at(-1).time)}
+ ]});
 }
 function fillCard(f){
  const charge=f.kind==='charge',delta=Math.max(0,f.after-f.before),estimate=charge?delta*28.39/100:delta*60.8/100;
