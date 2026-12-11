@@ -267,6 +267,7 @@ public final class TelemetryService extends Service {
         try{JSONObject event=new JSONObject().put("schema_version",1).put("app_version",AppVersion.read(this)).put("boot_session_id",bootSession).put("session_id",driveSession).put("event_seq",++eventSequence).put("event_kind",kind).put("observed_at",java.time.Instant.now().toString()).put("observed_elapsed_ms",SystemClock.elapsedRealtime()).put("ignition",powerState).put("interval_seconds",interval*60).put("sample",sample==null?JSONObject.NULL:new JSONObject(sample.toString()));if(!startupSent&&!"vehicle_off".equals(kind)&&startupReport!=null)event.put("startup_diagnostics",new JSONObject(startupReport.toString()));uploader.send(event,deadline);}catch(Exception ignored){}
     }
     void configureUpload(String address,boolean enabled)throws Exception{uploader.configure(address,enabled);if(enabled){startRouteTracking();scheduleEnergy();}else{stopRouteTracking(true);main.removeCallbacks(energyTick);}}
+    void uploadNow(){uploader.sendNow();}
     void exportIdentity(java.util.function.Consumer<String> callback){uploader.export(callback);}
 
     private void fail(String reason){boolean wasAutomatic=automatic,wasEnergy=cycleEnergy,sendFailure=false;

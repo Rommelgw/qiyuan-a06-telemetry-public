@@ -44,6 +44,7 @@ public final class MainActivity extends Activity {
             main.post(()->{overview=active;updateRange();});
         }
         @JavascriptInterface public void upload(String address,boolean enabled){main.post(()->{if(visible&&service!=null)try{service.configureUpload(address,enabled);}catch(Exception e){showError("Нужен HTTPS-адрес с путём /v1/ingest без параметров");}});}
+        @JavascriptInterface public void uploadNow(){main.post(()->{if(visible&&service!=null)service.uploadNow();});}
         @JavascriptInterface public void identity(){main.post(()->{if(visible&&service!=null)service.exportIdentity(value->{if(!visible)return;if(value==null){showError("Ключ недоступен или операция ещё выполняется");return;}android.content.ClipboardManager clipboard=getSystemService(android.content.ClipboardManager.class);clipboard.setPrimaryClip(android.content.ClipData.newPlainText("A06 public key",value));js("window.showIdentity("+JSONObject.quote(value)+")");});});}
         @JavascriptInterface public void checkUpdate(){main.post(()->{if(visible&&updates!=null)updates.check();});}
         @JavascriptInterface public void backgroundLocation(){main.post(()->openBackgroundLocation());}

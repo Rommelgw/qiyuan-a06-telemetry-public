@@ -172,6 +172,32 @@ final class TelemetryUploader {
         }
     }
 
+    void sendNow() {
+        if (closed) return;
+        if (!enabled()) {
+            status = "Отправка выключена · включи её в настройках";
+            publish();
+            return;
+        }
+        try {
+            worker.execute(() -> {
+                if (closed || !enabled()) return;
+                retryDelayMs = 5000L;
+                nextAllowedAt = 0L;
+                try {
+                    status = queue.stats().count == 0
+                            ? "Очередь отправки пуста"
+                            : "Запускаю отправку очереди…";
+                } catch (RuntimeException e) {
+                    status = "Не удалось прочитать очередь синхронизации";
+                }
+                publish();
+                requestDrain(0);
+            });
+        } catch (RejectedExecutionException ignored) {
+        }
+    }
+
     /** Persist first; network availability only controls when the FIFO is drained. */
     void send(JSONObject event, int deadlineMs) {
         if (!enabled() || closed) return;
