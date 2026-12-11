@@ -6,6 +6,7 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.IOException;
@@ -23,6 +24,7 @@ final class UploadQueue extends SQLiteOpenHelper {
     static final int MAX_ROWS = 10000;
     static final long MAX_BYTES = 256L * 1024L * 1024L;
     static final int MAX_EVENT_BYTES = 360 * 1024;
+    private static final int MAX_FAILURE_DETAILS = 20;
 
     static final class Item {
         final long id;
@@ -146,6 +148,48 @@ final class UploadQueue extends SQLiteOpenHelper {
         getWritableDatabase().execSQL(
                 "UPDATE upload_queue SET attempts=attempts+1,last_error=?,last_attempt_at=?,next_attempt_at=? WHERE _id=?",
                 new Object[]{safe, System.currentTimeMillis(), nextAttemptAt, id});
+    }
+
+    synchronized int failedCount() {
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT COUNT(*) FROM upload_queue WHERE attempts>0", null)) {
+            return c.moveToFirst() ? c.getInt(0) : 0;
+        }
+    }
+
+    synchronized JSONArray failedItems() throws Exception {
+        JSONArray items = new JSONArray();
+        try (Cursor c = getReadableDatabase().query("upload_queue",
+                new String[]{"_id", "jti", "created_at", "payload_bytes", "attempts",
+                        "last_error", "last_attempt_at", "next_attempt_at"},
+                "attempts>0", null, null, null, "last_attempt_at DESC, _id DESC",
+                Integer.toString(MAX_FAILURE_DETAILS))) {
+            while (c.moveToNext()) {
+                JSONObject item = new JSONObject()
+                        .put("id", c.getLong(0))
+                        .put("jti", c.getString(1))
+                        .put("created_at", c.getLong(2))
+                        .put("payload_bytes", c.getLong(3))
+                        .put("attempts", c.getInt(4))
+                        .put("last_error", c.isNull(5) ? JSONObject.NULL : c.getString(5))
+                        .put("last_attempt_at", c.isNull(6) ? JSONObject.NULL : c.getLong(6))
+                        .put("next_attempt_at", c.getLong(7));
+                items.put(item);
+            }
+        }
+        return items;
+    }
+
+    synchronized JSONObject failedItem(long id) throws Exception {
+        if (id <= 0) return null;
+        try (Cursor c = getReadableDatabase().query("upload_queue",
+                new String[]{"_id", "payload"}, "_id=? AND attempts>0",
+                new String[]{Long.toString(id)}, null, null, null, "1")) {
+            if (!c.moveToFirst()) return null;
+            return new JSONObject()
+                    .put("id", c.getLong(0))
+                    .put("event", new JSONObject(c.getString(1)));
+        }
     }
 
     synchronized Stats stats() {

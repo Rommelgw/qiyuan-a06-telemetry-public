@@ -146,7 +146,27 @@ final class TelemetryUploader {
                 .put("queue_count", stats.count)
                 .put("queue_bytes", stats.bytes)
                 .put("oldest_queued_at", stats.oldestCreatedAt)
+                .put("failed_count", queue.failedCount())
                 .put("recent_attempts", recentAttempts());
+    }
+
+    String failedItems() {
+        try {
+            return queue.failedItems().toString();
+        } catch (Exception ignored) {
+            return "[]";
+        }
+    }
+
+    String failedItem(long id) {
+        String missing = "{\"id\":" + id + "}";
+        if (id <= 0) return missing;
+        try {
+            JSONObject item = queue.failedItem(id);
+            return item == null ? missing : item.toString();
+        } catch (Exception ignored) {
+            return missing;
+        }
     }
 
     void export(java.util.function.Consumer<String> callback) {
@@ -423,7 +443,12 @@ final class TelemetryUploader {
                     .put("code", result.code)
                     .put("attempt", item.attempts + 1)
                     .put("queue_count", queueCount);
-            if (result.code == 0) entry.put("error", errorCategory(result.message));
+            if (result.code == 0) {
+                entry.put("error", errorCategory(result.message));
+            } else if (result.code >= 300) {
+                String category = serverErrorCategory(result.message);
+                if (!category.isEmpty()) entry.put("error", category);
+            }
             attempts.put(entry);
             while (attempts.length() > ATTEMPT_LOG_LIMIT) attempts.remove(0);
             prefs().edit().putString("recent_attempts", attempts.toString()).apply();
@@ -436,6 +461,14 @@ final class TelemetryUploader {
         int separator = message.indexOf(':');
         String category = separator < 0 ? message : message.substring(0, separator);
         return category.matches("[A-Za-z]{1,48}") ? category : "network_error";
+    }
+
+    private static String serverErrorCategory(String message) {
+        if (message == null) return "";
+        int separator = message.indexOf(": ");
+        if (separator < 0) return "";
+        String category = message.substring(separator + 2);
+        return category.matches("[a-z][a-z0-9_]{0,63}") ? category : "";
     }
 
     private UploadQueue.Stats queueStats() {

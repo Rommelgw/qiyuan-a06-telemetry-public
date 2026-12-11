@@ -268,6 +268,8 @@ public final class TelemetryService extends Service {
     }
     void configureUpload(String address,boolean enabled)throws Exception{uploader.configure(address,enabled);if(enabled){startRouteTracking();scheduleEnergy();}else{stopRouteTracking(true);main.removeCallbacks(energyTick);}}
     void uploadNow(){uploader.sendNow();}
+    String uploadFailures(){return uploader==null?"[]":uploader.failedItems();}
+    String uploadFailure(long id){return uploader==null?"":uploader.failedItem(id);}
     void exportIdentity(java.util.function.Consumer<String> callback){uploader.export(callback);}
 
     private void fail(String reason){boolean wasAutomatic=automatic,wasEnergy=cycleEnergy,sendFailure=false;
