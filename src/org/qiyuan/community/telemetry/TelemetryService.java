@@ -90,7 +90,7 @@ public final class TelemetryService extends Service {
         if(routePoints.length()>=24)flushRoutePoints();
         routePoints.put(point);
         if(routePoints.length()>=12)flushRoutePoints();
-        else{main.removeCallbacks(routeFlush);main.postDelayed(routeFlush,60000);}
+        else if(routePoints.length()==1)main.postDelayed(routeFlush,60000);
     }
     private void flushRoutePoints(){
         main.removeCallbacks(routeFlush);
@@ -99,9 +99,10 @@ public final class TelemetryService extends Service {
         try{
             JSONArray batch=new JSONArray(routePoints.toString());
             routePoints=new JSONArray();
+            String observedAt=batch.getJSONObject(batch.length()-1).getString("captured_at");
             JSONObject event=new JSONObject().put("schema_version",1).put("app_version",AppVersion.read(this))
                 .put("boot_session_id",bootSession).put("session_id",driveSession).put("event_seq",++eventSequence)
-                .put("event_kind","route").put("observed_at",java.time.Instant.now().toString())
+                .put("event_kind","route").put("observed_at",observedAt)
                 .put("observed_elapsed_ms",SystemClock.elapsedRealtime()).put("ignition",routeIgnition)
                 .put("interval_seconds",interval*60).put("sample",JSONObject.NULL).put("route_points",batch);
             uploader.send(event,10000);
@@ -270,6 +271,10 @@ public final class TelemetryService extends Service {
     void uploadNow(){uploader.sendNow();}
     String uploadFailures(){return uploader==null?"[]":uploader.failedItems();}
     String uploadFailure(long id){return uploader==null?"":uploader.failedItem(id);}
+    void clearRejectedUploadFailures(java.util.function.IntConsumer callback){
+        if(uploader==null){callback.accept(-1);return;}
+        uploader.clearRejected(callback);
+    }
     void exportIdentity(java.util.function.Consumer<String> callback){uploader.export(callback);}
 
     private void fail(String reason){boolean wasAutomatic=automatic,wasEnergy=cycleEnergy,sendFailure=false;

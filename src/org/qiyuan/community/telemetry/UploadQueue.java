@@ -142,6 +142,11 @@ final class UploadQueue extends SQLiteOpenHelper {
         getWritableDatabase().delete("upload_queue", "_id=?", new String[]{Long.toString(id)});
     }
 
+    synchronized int removeRejected() {
+        return getWritableDatabase().delete("upload_queue", "attempts>=? AND last_error LIKE ?",
+                new String[]{"5", "HTTP 401%"});
+    }
+
     synchronized void failed(long id, String reason, long nextAttemptAt) {
         String safe = reason == null ? "network_error" : reason;
         if (safe.length() > 160) safe = safe.substring(0, 160);

@@ -47,6 +47,30 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void uploadNow(){main.post(()->{if(visible&&service!=null)service.uploadNow();});}
         @JavascriptInterface public void uploadFailures(){main.post(()->{if(visible&&service!=null)js("window.showUploadFailures("+JSONObject.quote(service.uploadFailures())+")");});}
         @JavascriptInterface public void uploadFailure(long id){main.post(()->{if(visible&&service!=null)js("window.showUploadFailure("+JSONObject.quote(service.uploadFailure(id))+")");});}
+        @JavascriptInterface public void copyUploadFailure(long id){main.post(()->{
+            if(!visible||service==null)return;
+            try{
+                JSONObject detail=new JSONObject(service.uploadFailure(id));
+                JSONObject event=detail.optJSONObject("event");
+                if(event==null){showError("Исходное событие больше не найдено в очереди.");return;}
+                String text="A06 telemetry diagnostic packet\nContains precise GPS coordinates; share only intentionally.\n\n"+event.toString(2);
+                android.content.ClipboardManager clipboard=getSystemService(android.content.ClipboardManager.class);
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("A06 telemetry diagnostic packet",text));
+                js("window.showUploadFailureCopied("+id+")");
+            }catch(Exception e){showError("Не удалось подготовить исходное событие для копирования.");}
+        });}
+        @JavascriptInterface public void deleteUploadFailures(){main.post(()->{
+            if(!visible||service==null)return;
+            new AlertDialog.Builder(MainActivity.this)
+                    .setTitle("Удалить отклонённые пакеты?")
+                    .setMessage("Будут удалены только пакеты, у которых последняя ошибка — HTTP 401 и было не меньше пяти неудачных отправок. Остальные пакеты останутся в очереди.")
+                    .setNegativeButton("Нет",null)
+                    .setPositiveButton("Да",(dialog,which)->service.clearRejectedUploadFailures(removed->{
+                        if(!visible)return;
+                        if(removed<0){showError("Не удалось удалить отклонённые пакеты.");return;}
+                        js("window.showUploadFailuresCleared("+removed+")");
+                    })).show();
+        });}
         @JavascriptInterface public void identity(){main.post(()->{if(visible&&service!=null)service.exportIdentity(value->{if(!visible)return;if(value==null){showError("Ключ недоступен или операция ещё выполняется");return;}android.content.ClipboardManager clipboard=getSystemService(android.content.ClipboardManager.class);clipboard.setPrimaryClip(android.content.ClipData.newPlainText("A06 public key",value));js("window.showIdentity("+JSONObject.quote(value)+")");});});}
         @JavascriptInterface public void checkUpdate(){main.post(()->{if(visible&&updates!=null)updates.check();});}
         @JavascriptInterface public void backgroundLocation(){main.post(()->openBackgroundLocation());}

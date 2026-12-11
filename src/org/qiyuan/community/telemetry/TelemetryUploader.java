@@ -169,6 +169,32 @@ final class TelemetryUploader {
         }
     }
 
+    void clearRejected(java.util.function.IntConsumer callback) {
+        if (closed) {
+            callback.accept(-1);
+            return;
+        }
+        try {
+            worker.execute(() -> {
+                int removed;
+                try {
+                    removed = queue.removeRejected();
+                    updateQueuedStatus();
+                } catch (RuntimeException e) {
+                    status = "Не удалось удалить отклонённые пакеты";
+                    publish();
+                    removed = -1;
+                }
+                int result = removed;
+                main.post(() -> {
+                    if (!closed) callback.accept(result);
+                });
+            });
+        } catch (RejectedExecutionException e) {
+            callback.accept(-1);
+        }
+    }
+
     void export(java.util.function.Consumer<String> callback) {
         if (occupied || closed) {
             callback.accept(null);

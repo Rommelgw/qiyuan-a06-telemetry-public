@@ -1225,12 +1225,59 @@ window.showError=msg=>{const e=document.getElementById('error');e.textContent=ms
 const failurePayloads=new Map();
 const failureTime=value=>{const time=Number(value);return Number.isFinite(time)&&time>0?new Date(time).toLocaleString('ru-RU'):'нет данных';};
 const failureInteger=value=>{const number=Number(value);return Number.isSafeInteger(number)&&number>=0?String(number):'—';};
+const routeNumber=(value,low,high)=>{
+ if(value===null||typeof value==='boolean'||(typeof value!=='number'&&typeof value!=='string')||(typeof value==='string'&&!value.trim()))return false;
+ const number=Number(value);return Number.isFinite(number)&&number>=low&&number<=high;
+};
+const routeTime=value=>typeof value==='string'&&value.length<=40?Date.parse(value):NaN;
+function routeDiagnostic(event){
+ if(!event||typeof event!=='object')return 'Исходное событие не удалось прочитать.';
+ if(event.event_kind!=='route')return 'Это не маршрутное событие.';
+ const problems=[];
+ if(event.sample!==undefined&&event.sample!==null)problems.push('поле sample должно быть null');
+ const points=event.route_points;
+ if(!Array.isArray(points)||points.length<1||points.length>24)return 'Маршрутная проверка: route_points должен содержать от 1 до 24 точек.';
+ let first=NaN,last=NaN,previous=NaN;
+ const expected=['accuracy_m','captured_at','latitude','longitude','speed_kmh'].join(',');
+ points.forEach((point,index)=>{
+  const prefix='точка '+(index+1)+': ';
+  if(!point||typeof point!=='object'||Array.isArray(point)){problems.push(prefix+'должна быть объектом');return;}
+  if(Object.keys(point).sort().join(',')!==expected){problems.push(prefix+'набор полей отличается от схемы');return;}
+  const captured=routeTime(point.captured_at);
+  if(!Number.isFinite(captured))problems.push(prefix+'некорректное captured_at');
+  if(!routeNumber(point.latitude,-90,90)||!routeNumber(point.longitude,-180,180)||!routeNumber(point.accuracy_m,.1,30))problems.push(prefix+'некорректны координаты или точность');
+  if(point.speed_kmh!==null&&!routeNumber(point.speed_kmh,0,250))problems.push(prefix+'некорректна скорость');
+  if(Number.isFinite(captured)){
+   if(Number.isFinite(previous)&&captured<=previous)problems.push(prefix+'время не позже предыдущей точки');
+   if(!Number.isFinite(first))first=captured;
+   last=captured;previous=captured;
+  }
+ });
+ const observed=routeTime(event.observed_at);
+ if(!Number.isFinite(observed))problems.push('некорректно observed_at');
+ if(Number.isFinite(first)&&Number.isFinite(last)){
+  const span=(last-first)/1000;
+  if(span>180)problems.push('пачка охватывает '+span.toFixed(1)+' с, максимум 180 с');
+  if(Number.isFinite(observed)){
+   const delay=Math.abs(observed-last)/1000;
+   if(delay>300)problems.push('последняя точка отстоит от observed_at на '+delay.toFixed(1)+' с, максимум 300 с');
+  }
+ }
+ return problems.length?'Маршрутная проверка: '+problems.join('; ')+'.':'Маршрутная проверка: все проверяемые ограничения сервера соблюдены.';
+}
 window.showUploadFailures=serialized=>{
  let items=[];
  try{const parsed=JSON.parse(serialized);if(Array.isArray(parsed))items=parsed;}catch(_){ }
  failurePayloads.clear();
  const list=document.getElementById('uploadFailureList');
  list.replaceChildren();
+ if(items.length){
+  const clear=document.createElement('button');
+  clear.className='secondary';
+  clear.textContent='Удалить HTTP 401 после 5 неудач';
+  clear.addEventListener('click',()=>window.VehicleActions?.deleteUploadFailures());
+  list.append(clear);
+ }
  items.slice(0,20).forEach(item=>{
   const id=Number(item?.id);
   if(!Number.isSafeInteger(id)||id<=0)return;
@@ -1249,15 +1296,23 @@ window.showUploadFailures=serialized=>{
    'Последняя попытка: '+failureTime(item.last_attempt_at),
    'Следующая попытка: '+failureTime(item.next_attempt_at)
   ].join('\n');
+  const diagnostic=document.createElement('p');
+  diagnostic.className='pollhint';
+  diagnostic.textContent='Раскройте запись, чтобы проверить маршрутную схему.';
+  const copy=document.createElement('button');
+  copy.className='secondary';
+  copy.disabled=true;
+  copy.textContent='Скопировать исходное событие с координатами';
+  copy.addEventListener('click',()=>window.VehicleActions?.copyUploadFailure(id));
   const payload=document.createElement('pre');
   payload.className='details';
   payload.textContent='Раскройте запись, чтобы загрузить исходное событие.';
-  details.append(summary,metadata,payload);
+  details.append(summary,metadata,diagnostic,copy,payload);
   details.addEventListener('toggle',()=>{
    if(!details.open||details.dataset.requested)return;
    details.dataset.requested='true';
    payload.textContent='Загружаю исходное событие…';
-   failurePayloads.set(id,payload);
+   failurePayloads.set(id,{payload,diagnostic,copy});
    window.VehicleActions?.uploadFailure(id);
   });
   list.append(details);
@@ -1268,10 +1323,18 @@ window.showUploadFailures=serialized=>{
 window.showUploadFailure=serialized=>{
  let detail;
  try{detail=JSON.parse(serialized);}catch(_){return;}
- const payload=failurePayloads.get(Number(detail?.id));
- if(!payload)return;
- if(!detail||typeof detail.event!=='object'||detail.event===null){payload.textContent='Исходное событие больше не найдено в очереди.';return;}
- payload.textContent=JSON.stringify(detail.event,null,2);
+ const target=failurePayloads.get(Number(detail?.id));
+ if(!target)return;
+ if(!detail||typeof detail.event!=='object'||detail.event===null){target.payload.textContent='Исходное событие больше не найдено в очереди.';return;}
+ target.diagnostic.textContent=routeDiagnostic(detail.event);
+ target.copy.disabled=false;
+ target.payload.textContent=JSON.stringify(detail.event,null,2);
+};
+window.showUploadFailuresCleared=removed=>{
+ failurePayloads.clear();
+ const list=document.getElementById('uploadFailureList');
+ list.textContent=removed>0?'Удалено пакетов с HTTP 401 после 5 попыток: '+removed+'.':'Пакетов с HTTP 401 после 5 попыток в очереди нет.';
+ list.hidden=false;
 };
 
 function locationPanel(){
