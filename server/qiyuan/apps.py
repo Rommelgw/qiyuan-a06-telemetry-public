@@ -35,19 +35,65 @@ def strict_json(raw):
         return d
     return json.loads(raw,object_pairs_hook=pairs,parse_constant=lambda s:(_ for _ in ()).throw(Invalid('number')))
 
+PAYLOAD_REASONS={
+    'version':'payload_version', 'identifier':'payload_identifier',
+    'sequence':'payload_sequence', 'event':'payload_event',
+    'interval':'payload_interval', 'ignition':'payload_ignition',
+    'off':'payload_ignition', 'on':'payload_ignition',
+    'timestamp':'payload_timestamp', 'sample':'payload_sample',
+    'signals':'payload_signals', 'signal':'payload_signal',
+    'route_sample':'payload_route', 'route_points':'payload_route',
+    'route_point':'payload_route', 'route_speed':'payload_route',
+    'route_time':'payload_route', 'diagnostics event kind':'payload_diagnostics',
+}
+REJECTION_CODES=frozenset({
+    'malformed_jws', 'unknown_key', 'invalid_signature', 'jwt_time_invalid',
+    'jwt_claims_invalid', 'payload_invalid', 'invalid_packet',
+}) | frozenset(PAYLOAD_REASONS.values())
+
+def reject(code):
+    raise Invalid(code)
+
 def verify(body,keys):
     try:
         text=body.decode('ascii'); parts=text.split('.')
-        if len(parts)!=3 or any(not re.fullmatch(r'[A-Za-z0-9_-]+',x) for x in parts) or len(parts[0])>1024: raise Invalid('JWS')
-        header=strict_json(jwt.utils.base64url_decode(parts[0])); raw=jwt.utils.base64url_decode(parts[1])
-        if set(header)!={'alg','typ','kid'} or header['alg']!='ES256' or header['typ']!='JWT' or len(raw)>384*1024: raise Invalid('JWS')
+        if len(parts)!=3 or any(not re.fullmatch(r'[A-Za-z0-9_-]+',x) for x in parts) or len(parts[0])>1024:
+            reject('malformed_jws')
+        header=strict_json(jwt.utils.base64url_decode(parts[0]))
+        raw=jwt.utils.base64url_decode(parts[1])
+        if (not isinstance(header,dict) or set(header)!={'alg','typ','kid'}
+                or header['alg']!='ES256' or header['typ']!='JWT'
+                or not isinstance(header['kid'],str) or len(raw)>384*1024):
+            reject('malformed_jws')
+    except Invalid:
+        raise
+    except (ValueError,TypeError,RecursionError,UnicodeError):
+        reject('malformed_jws')
+    try:
         dev,key=keys[header['kid']]
-        p=jwt.decode(text,key,algorithms=['ES256'],audience=AUD,issuer=dev,leeway=300,options={'require':['iss','aud','jti','iat','exp']})
-        # Parse strict JSON too: reject ambiguous duplicate members and non-finite numbers.
+    except KeyError:
+        reject('unknown_key')
+    try:
+        jwt.decode(text,key,algorithms=['ES256'],audience=AUD,issuer=dev,leeway=300,
+                   options={'require':['iss','aud','jti','iat','exp']})
+    except jwt.InvalidSignatureError:
+        reject('invalid_signature')
+    except (jwt.ExpiredSignatureError,jwt.ImmatureSignatureError):
+        reject('jwt_time_invalid')
+    except jwt.PyJWTError:
+        reject('jwt_claims_invalid')
+    except (ValueError,TypeError,UnicodeError):
+        reject('jwt_claims_invalid')
+    try:
         p=strict_json(raw)
-        if type(p['iat']) is not int or type(p['exp']) is not int or not 0<p['exp']-p['iat']<=120: raise Invalid('expiry')
-        validate(p);return p
-    except (ValueError,KeyError,TypeError,RecursionError,jwt.PyJWTError,UnicodeError) as e: raise Invalid('invalid_packet') from e
+        if type(p['iat']) is not int or type(p['exp']) is not int or not 0<p['exp']-p['iat']<=120:
+            reject('payload_invalid')
+        validate(p)
+        return p
+    except Invalid as error:
+        reject(PAYLOAD_REASONS.get(str(error),'payload_invalid'))
+    except (ValueError,KeyError,TypeError,RecursionError,UnicodeError):
+        reject('payload_invalid')
 
 class Rate:
     def __init__(self): self.times=defaultdict(deque)
@@ -93,7 +139,9 @@ def ingest_app(db_path=None,keys_path=None):
                     if len(body)>MAX_BODY: raise HTTPException(413,'too_large')
         except TimeoutError: raise HTTPException(408,'request_timeout')
         try:p=await asyncio.to_thread(verify,bytes(body),keys)
-        except Invalid: raise HTTPException(401,'invalid_packet')
+        except Invalid as error:
+            reason=str(error)
+            raise HTTPException(401,reason if reason in REJECTION_CODES else 'invalid_packet')
         if not rate.allow(p['iss']):raise HTTPException(429,'rate_limit')
         try:await asyncio.to_thread(save,path,p)
         except Conflict:raise HTTPException(409,'conflict')

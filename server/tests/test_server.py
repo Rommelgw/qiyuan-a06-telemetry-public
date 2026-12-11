@@ -64,6 +64,24 @@ def test_bad_keys_and_body(setup):
     assert ingest.post('/v1/ingest?x=1',content=sign(p),headers={'Content-Type':'application/jose'}).status_code==400
     assert ingest.get('/v1/ingest').status_code==405
 
+def test_rejection_details_are_safe_categories(setup):
+    db,kp,key,sign,ingest,view=setup;p=packet()
+    other=ec.generate_private_key(ec.SECP256R1())
+    cases=[
+        ('malformed_jws','invalid'),
+        ('invalid_signature',jwt.encode(p,other,algorithm='ES256',headers={'kid':'known'})),
+        ('unknown_key',jwt.encode(p,key,algorithm='ES256',headers={'kid':'unknown'})),
+    ]
+    expired=copy.deepcopy(p);expired['exp']=1
+    cases.append(('jwt_time_invalid',sign(expired)))
+    invalid_payload=copy.deepcopy(p);invalid_payload['schema_version']=2
+    cases.append(('payload_version',sign(invalid_payload)))
+    for expected,body in cases:
+        response=post(ingest,body)
+        assert response.status_code==401
+        assert response.json()=={'detail':expected}
+
+
 def test_schema_v1_upgrade_backfills_retry_hash(tmp_path):
     from qiyuan.core import SCHEMA,canonical,digest,metrics,timestamp,initialize
     path=tmp_path/'legacy.db'

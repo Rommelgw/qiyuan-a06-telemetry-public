@@ -6,6 +6,7 @@ import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.os.Handler;
+import android.util.Log;
 
 import org.json.JSONObject;
 
@@ -27,12 +28,14 @@ import javax.net.ssl.SSLParameters;
 import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
 
-/** Persistent FIFO uploader. A row is deleted only after a 2xx server response. */
+/** Persistent uploader. A row is deleted only after a 2xx server response. */
 final class TelemetryUploader {
     private static final long UPLOAD_GAP_MS = 2100L; // server accepts 30 events/minute
     private static final long OFFLINE_RECHECK_MS = 30000L;
     private static final long MAX_RETRY_MS = 300000L;
     private static final int ATTEMPT_LOG_LIMIT = 25;
+    private static final int MAX_CONSECUTIVE_FAILURES = 5;
+    private static final String TAG = "A06Telemetry";
 
     private final Context context;
     private final Handler main;
@@ -52,6 +55,7 @@ final class TelemetryUploader {
     private volatile Runnable activeTimeout;
     private long retryDelayMs = 5000L; // worker thread only
     private long nextAllowedAt;        // worker thread only
+    private int consecutiveFailures;   // worker thread only
 
     private final Runnable retryTask = this::submitDrain;
 
@@ -268,7 +272,7 @@ final class TelemetryUploader {
         }
     }
 
-    /** Upload one row only, then pace the next request under the server's per-device rate limit. */
+    /** Upload one ready row, respecting both the server rate limit and failed-row backoff. */
     private void drainOne() {
         if (closed || !enabled()) {
             updateQueuedStatus();
@@ -283,16 +287,25 @@ final class TelemetryUploader {
 
         UploadQueue.Item item;
         try {
-            item = queue.first();
+            item = queue.firstReady(System.currentTimeMillis());
+            if (item == null) {
+                UploadQueue.Stats stats = queue.stats();
+                if (stats.count == 0) {
+                    status = "Синхронизация завершена";
+                    publish();
+                    return;
+                }
+                long delay = Math.max(1000L, Math.min(MAX_RETRY_MS,
+                        queue.nextAttemptAt() - System.currentTimeMillis()));
+                status = "Ожидание повтора · в очереди: " + stats.count;
+                publish();
+                requestDrain(delay);
+                return;
+            }
         } catch (RuntimeException e) {
             status = "Не удалось прочитать очередь синхронизации";
             publish();
             requestDrain(MAX_RETRY_MS);
-            return;
-        }
-        if (item == null) {
-            status = "Синхронизация завершена";
-            publish();
             return;
         }
         if (!hasValidatedNetwork()) {
@@ -331,6 +344,7 @@ final class TelemetryUploader {
                 lastSuccess = System.currentTimeMillis();
                 prefs().edit().putLong("last_success", lastSuccess).apply();
                 retryDelayMs = 5000L;
+                consecutiveFailures = 0;
                 nextAllowedAt = android.os.SystemClock.elapsedRealtime() + UPLOAD_GAP_MS;
                 UploadQueue.Stats remaining = queue.stats();
                 status = remaining.count == 0
@@ -340,7 +354,6 @@ final class TelemetryUploader {
                 publish();
                 if (remaining.count > 0) requestDrain(UPLOAD_GAP_MS);
             } catch (RuntimeException e) {
-                // Leave the row in place. The server will idempotently acknowledge it on retry.
                 status = "Сервер ответил, подтверждение сохранения будет повторено";
                 publish();
                 requestDrain(5000L);
@@ -349,26 +362,45 @@ final class TelemetryUploader {
         }
 
         String error = result.message == null ? "network_error" : result.message;
-        try { queue.failed(item.id, error); } catch (RuntimeException ignored) {}
-        UploadQueue.Stats stats;
-        try { stats = queue.stats(); } catch (RuntimeException e) { stats = new UploadQueue.Stats(1, 0, 0); }
-
-        recordAttempt(item, result, stats.count);
+        if (result.code >= 300) Log.w(TAG, "Telemetry upload failed: " + error);
+        if (shouldContinueAfterFailure(result.code)) {
+            long retryAt = System.currentTimeMillis() + MAX_RETRY_MS;
+            try { queue.failed(item.id, error, retryAt); } catch (RuntimeException ignored) {}
+            UploadQueue.Stats stats = queueStats();
+            recordAttempt(item, result, stats.count);
+            consecutiveFailures++;
+            if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+                status = error + " · отправка приостановлена после "
+                        + MAX_CONSECUTIVE_FAILURES + " неудач · в очереди: " + stats.count;
+                consecutiveFailures = 0;
+                nextAllowedAt = android.os.SystemClock.elapsedRealtime() + MAX_RETRY_MS;
+                publish();
+                requestDrain(MAX_RETRY_MS);
+            } else {
+                status = error + " · переход к следующему пакету ("
+                        + consecutiveFailures + "/" + MAX_CONSECUTIVE_FAILURES
+                        + ") · в очереди: " + stats.count;
+                nextAllowedAt = android.os.SystemClock.elapsedRealtime() + UPLOAD_GAP_MS;
+                publish();
+                requestDrain(UPLOAD_GAP_MS);
+            }
+            return;
+        }
 
         if (result.code == 429) {
-            status = "Сервер ограничил скорость · очередь сохранена: " + stats.count;
             retryDelayMs = 60000L;
-        } else if (result.code == 0 || result.code == 408 || result.code >= 500) {
-            status = hasValidatedNetwork()
-                    ? "Ошибка связи с сервером · очередь сохранена: " + stats.count
-                    : "Нет интернета · очередь сохранена: " + stats.count;
-            retryDelayMs = Math.min(MAX_RETRY_MS, Math.max(5000L, retryDelayMs * 2));
+            status = error + " · сервер ограничил скорость · очередь сохранена: ";
         } else {
-            // Do not discard a 4xx packet. Keep the FIFO intact and retry slowly
-            // after a server/configuration correction.
-            status = "HTTP " + result.code + " · очередь сохранена: " + stats.count;
-            retryDelayMs = MAX_RETRY_MS;
+            retryDelayMs = Math.min(MAX_RETRY_MS, Math.max(5000L, retryDelayMs * 2));
+            status = hasValidatedNetwork()
+                    ? error + " · ошибка связи с сервером · очередь сохранена: "
+                    : error + " · нет интернета · очередь сохранена: ";
         }
+        long retryAt = System.currentTimeMillis() + retryDelayMs;
+        try { queue.failed(item.id, error, retryAt); } catch (RuntimeException ignored) {}
+        UploadQueue.Stats stats = queueStats();
+        recordAttempt(item, result, stats.count);
+        status += stats.count;
         nextAllowedAt = android.os.SystemClock.elapsedRealtime() + retryDelayMs;
         publish();
         requestDrain(retryDelayMs);
@@ -404,6 +436,18 @@ final class TelemetryUploader {
         int separator = message.indexOf(':');
         String category = separator < 0 ? message : message.substring(0, separator);
         return category.matches("[A-Za-z]{1,48}") ? category : "network_error";
+    }
+
+    private UploadQueue.Stats queueStats() {
+        try {
+            return queue.stats();
+        } catch (RuntimeException e) {
+            return new UploadQueue.Stats(1, 0, 0);
+        }
+    }
+
+    private static boolean shouldContinueAfterFailure(int code) {
+        return code >= 300 && code < 500 && code != 408 && code != 429;
     }
 
     private static final class Attempt {
@@ -460,17 +504,27 @@ final class TelemetryUploader {
             check(ticket);
 
             InputStream in = ssl.getInputStream();
-            ByteArrayOutputStream line = new ByteArrayOutputStream();
-            for (int i = 0; i < 1024; i++) {
-                int b = in.read();
-                if (b < 0) throw new EOFException();
-                if (b == '\n') break;
-                line.write(b);
+            String first = readLine(in);
+            if (!first.matches("HTTP/1\\.[01] [0-9]{3}(?: .*)?")) {
+                throw new IOException("response");
             }
-            String first = line.toString("US-ASCII");
-            if (!first.matches("HTTP/1\\.[01] [0-9]{3} .*\\r")) throw new IOException("response");
             int code = Integer.parseInt(first.substring(9, 12));
-            return new Attempt(code, "HTTP " + code);
+            int contentLength = -1;
+            for (;;) {
+                String header = readLine(in);
+                if (header.isEmpty()) break;
+                int separator = header.indexOf(':');
+                if (separator <= 0) throw new IOException("header");
+                if ("Content-Length".equalsIgnoreCase(header.substring(0, separator).trim())) {
+                    try {
+                        contentLength = Integer.parseInt(header.substring(separator + 1).trim());
+                    } catch (NumberFormatException ignored) {
+                        contentLength = -1;
+                    }
+                }
+            }
+            String response = readResponseBody(in, contentLength);
+            return new Attempt(code, responseMessage(code, response));
         } catch (Exception e) {
             String message = e.getClass().getSimpleName();
             if (e.getMessage() != null && !e.getMessage().isEmpty()) message += ": " + e.getMessage();
@@ -478,6 +532,38 @@ final class TelemetryUploader {
         } finally {
             closeSocket();
         }
+    }
+
+    private static String readLine(InputStream in) throws IOException {
+        ByteArrayOutputStream line = new ByteArrayOutputStream();
+        for (int i = 0; i < 1024; i++) {
+            int b = in.read();
+            if (b < 0) throw new EOFException();
+            if (b == '\n') return line.toString("US-ASCII");
+            if (b != '\r') line.write(b);
+        }
+        throw new IOException("header_too_long");
+    }
+
+    private static String readResponseBody(InputStream in, int contentLength) throws IOException {
+        int limit = contentLength < 0 ? 4096 : Math.min(contentLength, 4096);
+        ByteArrayOutputStream body = new ByteArrayOutputStream(limit);
+        byte[] buffer = new byte[Math.min(1024, Math.max(1, limit))];
+        while (body.size() < limit) {
+            int count = in.read(buffer, 0, Math.min(buffer.length, limit - body.size()));
+            if (count < 0) break;
+            body.write(buffer, 0, count);
+        }
+        return body.toString("UTF-8");
+    }
+
+    private static String responseMessage(int code, String body) {
+        String detail = "";
+        try {
+            detail = new JSONObject(body).optString("detail", "");
+        } catch (Exception ignored) {}
+        if (!detail.matches("[a-z][a-z0-9_]{0,63}")) detail = "";
+        return detail.isEmpty() ? "HTTP " + code : "HTTP " + code + ": " + detail;
     }
 
     private void check(long ticket) throws IOException {

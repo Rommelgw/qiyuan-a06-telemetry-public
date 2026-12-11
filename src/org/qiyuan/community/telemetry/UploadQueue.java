@@ -18,7 +18,7 @@ import java.util.UUID;
  */
 final class UploadQueue extends SQLiteOpenHelper {
     private static final String DATABASE = "telemetry_upload_queue.db";
-    private static final int VERSION = 1;
+    private static final int VERSION = 2;
 
     static final int MAX_ROWS = 10000;
     static final long MAX_BYTES = 256L * 1024L * 1024L;
@@ -66,12 +66,17 @@ final class UploadQueue extends SQLiteOpenHelper {
                 "deadline_ms INTEGER NOT NULL," +
                 "attempts INTEGER NOT NULL DEFAULT 0," +
                 "last_error TEXT," +
-                "last_attempt_at INTEGER)");
+                "last_attempt_at INTEGER," +
+                "next_attempt_at INTEGER NOT NULL DEFAULT 0)");
         db.execSQL("CREATE INDEX upload_queue_order ON upload_queue(_id)");
+        db.execSQL("CREATE INDEX upload_queue_ready ON upload_queue(next_attempt_at,_id)");
     }
 
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        // Queue schema is intentionally append-only and versioned.
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE upload_queue ADD COLUMN next_attempt_at INTEGER NOT NULL DEFAULT 0");
+            db.execSQL("CREATE INDEX upload_queue_ready ON upload_queue(next_attempt_at,_id)");
+        }
     }
 
     synchronized Item enqueue(JSONObject event, int deadlineMs) throws Exception {
@@ -113,14 +118,21 @@ final class UploadQueue extends SQLiteOpenHelper {
         }
     }
 
-    synchronized Item first() {
+    synchronized Item firstReady(long now) {
         SQLiteDatabase db = getReadableDatabase();
         try (Cursor c = db.query("upload_queue",
                 new String[]{"_id", "jti", "payload", "deadline_ms", "attempts"},
-                null, null, null, null, "_id ASC", "1")) {
+                "next_attempt_at<=?", new String[]{Long.toString(now)}, null, null, "_id ASC", "1")) {
             if (!c.moveToFirst()) return null;
             return new Item(c.getLong(0), c.getString(1), c.getString(2),
                     c.getInt(3), c.getInt(4));
+        }
+    }
+
+    synchronized long nextAttemptAt() {
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT COALESCE(MIN(next_attempt_at),0) FROM upload_queue", null)) {
+            return c.moveToFirst() ? c.getLong(0) : 0L;
         }
     }
 
@@ -128,12 +140,12 @@ final class UploadQueue extends SQLiteOpenHelper {
         getWritableDatabase().delete("upload_queue", "_id=?", new String[]{Long.toString(id)});
     }
 
-    synchronized void failed(long id, String reason) {
+    synchronized void failed(long id, String reason, long nextAttemptAt) {
         String safe = reason == null ? "network_error" : reason;
         if (safe.length() > 160) safe = safe.substring(0, 160);
         getWritableDatabase().execSQL(
-                "UPDATE upload_queue SET attempts=attempts+1,last_error=?,last_attempt_at=? WHERE _id=?",
-                new Object[]{safe, System.currentTimeMillis(), id});
+                "UPDATE upload_queue SET attempts=attempts+1,last_error=?,last_attempt_at=?,next_attempt_at=? WHERE _id=?",
+                new Object[]{safe, System.currentTimeMillis(), nextAttemptAt, id});
     }
 
     synchronized Stats stats() {
