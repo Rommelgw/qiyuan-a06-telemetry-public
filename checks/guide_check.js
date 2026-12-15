@@ -1,7 +1,8 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const root=require('path').join(__dirname,'..'),code=fs.readFileSync(root+'/assets/signal-guide.js','utf8');
-assert.equal(code,fs.readFileSync(root+'/server/qiyuan/static/signal-guide.js','utf8'),'Android and server must ship exactly the same guide');
-const app=fs.readFileSync(root+'/assets/dashboard.html','utf8');assert(app.includes('<!-- SIGNAL_GUIDE_START -->\n<script>\n'+code+'\n</script>\n<!-- SIGNAL_GUIDE_END -->'),'inline WebView guide must match canonical file');
+const read=path=>fs.readFileSync(path,'utf8').replace(/\r\n/g,'\n');
+const root=require('path').join(__dirname,'..'),code=read(root+'/assets/signal-guide.js');
+assert.equal(code,read(root+'/server/qiyuan/static/signal-guide.js'),'Android and server must ship exactly the same guide');
+const app=read(root+'/assets/dashboard.html');assert(app.includes('<!-- SIGNAL_GUIDE_START -->\n<script>\n'+code+'\n</script>\n<!-- SIGNAL_GUIDE_END -->'),'inline WebView guide must match canonical file');
 const c=vm.createContext({Intl});vm.runInContext(code,c);const g=c.SignalGuide;
 const p=(key,value,area=0)=>({key,value,area,source:'property',status:'ok'});
 for(const [key,area]of [['ID_AC_ON_SWITCH',1],['ID_AC_TEMP_REGION_SYNC_MODE',0],['ID_AC_MAX_REFRIGERATION_MODE',0]]){

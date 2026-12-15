@@ -1,7 +1,8 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert'),path=require('path');
-const root=path.join(__dirname,'..'),code=fs.readFileSync(root+'/assets/startup-guide.js','utf8');
-assert.equal(code,fs.readFileSync(root+'/server/qiyuan/static/startup-guide.js','utf8'));
-assert(fs.readFileSync(root+'/assets/dashboard.html','utf8').includes('<!-- STARTUP_GUIDE_START -->\n<script>\n'+code+'\n</script>\n<!-- STARTUP_GUIDE_END -->'));
+const read=file=>fs.readFileSync(file,'utf8').replace(/\r\n/g,'\n');
+const root=path.join(__dirname,'..'),code=read(root+'/assets/startup-guide.js');
+assert.equal(code,read(root+'/server/qiyuan/static/startup-guide.js'));
+assert(read(root+'/assets/dashboard.html').includes('<!-- STARTUP_GUIDE_START -->\n<script>\n'+code+'\n</script>\n<!-- STARTUP_GUIDE_END -->'));
 const ctx=vm.createContext({});vm.runInContext(code,ctx);
 const render=d=>ctx.StartupGuide.render(d),base={checked_at:'2024-01-01T10:02:00Z',window_start:'2024-01-01T10:00:00Z',events:[],sources:[{package_name:'org.qiyuan.community.telemetry',status:'permission_denied',limited:false}]};
 assert(render(null).includes('ещё не получена'));

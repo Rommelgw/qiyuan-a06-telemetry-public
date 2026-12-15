@@ -43,6 +43,7 @@ final class TelemetryUploader {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final AtomicBoolean drainQueued = new AtomicBoolean(false);
     private final UploadQueue queue;
+    private final CaptureLog captureLog;
     private final ConnectivityManager connectivity;
     private final ConnectivityManager.NetworkCallback networkCallback;
 
@@ -64,6 +65,7 @@ final class TelemetryUploader {
         main = h;
         changed = cb;
         queue = new UploadQueue(context);
+        captureLog = new CaptureLog(context);
         lastSuccess = prefs().getLong("last_success", 0L);
         connectivity = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
         networkCallback = new ConnectivityManager.NetworkCallback() {
@@ -147,7 +149,8 @@ final class TelemetryUploader {
                 .put("queue_bytes", stats.bytes)
                 .put("oldest_queued_at", stats.oldestCreatedAt)
                 .put("failed_count", queue.failedCount())
-                .put("recent_attempts", recentAttempts());
+                .put("recent_attempts", recentAttempts())
+                .put("capture_log", captureLog.entries());
     }
 
     String failedItems() {
@@ -250,10 +253,16 @@ final class TelemetryUploader {
 
     /** Persist first; network availability only controls when the FIFO is drained. */
     void send(JSONObject event, int deadlineMs) {
-        if (!enabled() || closed) return;
+        if (closed) return;
+        if (!enabled()) {
+            captureLog.record(event, null, "disabled", null, 0);
+            publish();
+            return;
+        }
         try {
-            queue.enqueue(new JSONObject(event.toString()), deadlineMs);
+            UploadQueue.Item item = queue.enqueue(new JSONObject(event.toString()), deadlineMs);
             UploadQueue.Stats stats = queue.stats();
+            captureLog.record(event, item.jti, hasValidatedNetwork() ? "queued" : "offline", null, 0);
             status = hasValidatedNetwork()
                     ? "Снимок в очереди · ожидает отправки: " + stats.count
                     : "Нет интернета · сохранено в очереди: " + stats.count;
@@ -263,6 +272,7 @@ final class TelemetryUploader {
             status = e.getMessage() != null && e.getMessage().contains("очередь заполнена")
                     ? e.getMessage()
                     : "Не удалось сохранить снимок в локальную очередь";
+            captureLog.record(event, null, "not_queued", status, 0);
             publish();
         }
     }
@@ -387,6 +397,7 @@ final class TelemetryUploader {
         if (result.code >= 200 && result.code < 300 && generation == ticket) {
             try {
                 queue.remove(item.id);
+                captureLog.update(item.jti, "accepted", null, item.attempts + 1);
                 lastSuccess = System.currentTimeMillis();
                 prefs().edit().putLong("last_success", lastSuccess).apply();
                 retryDelayMs = 5000L;
@@ -412,6 +423,7 @@ final class TelemetryUploader {
         if (shouldContinueAfterFailure(result.code)) {
             long retryAt = System.currentTimeMillis() + MAX_RETRY_MS;
             try { queue.failed(item.id, error, retryAt); } catch (RuntimeException ignored) {}
+            captureLog.update(item.jti, "retry", error, item.attempts + 1);
             UploadQueue.Stats stats = queueStats();
             recordAttempt(item, result, stats.count);
             consecutiveFailures++;
@@ -444,6 +456,7 @@ final class TelemetryUploader {
         }
         long retryAt = System.currentTimeMillis() + retryDelayMs;
         try { queue.failed(item.id, error, retryAt); } catch (RuntimeException ignored) {}
+        captureLog.update(item.jti, "retry", error, item.attempts + 1);
         UploadQueue.Stats stats = queueStats();
         recordAttempt(item, result, stats.count);
         status += stats.count;

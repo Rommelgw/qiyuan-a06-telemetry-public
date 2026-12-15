@@ -17,7 +17,7 @@ public final class TelemetryService extends Service {
     private boolean cycleEnergy,parked,energyBaselinePending;private long lastEnergyCapture;
     private final Runnable routeFlush=this::flushRoutePoints;
     private final Runnable energyTick=this::beginEnergy;
-    private int interval=5,request;private long cycleStarted,lastCaptureEnd;private JSONObject snapshot, lastAutomaticSnapshot;
+    private int interval=PollPolicy.DEFAULT_MINUTES,request;private long cycleStarted,lastCaptureEnd;private JSONObject snapshot, lastAutomaticSnapshot;
     private String message="Автоопрос выключен";private boolean cycleAutomatic;
     private boolean armed,watchBound;private final IgnitionGate ignition=new IgnitionGate();private Messenger watcher;private int watchTicket;
     private final ParkPolicy parking=new ParkPolicy();private boolean cyclePark;
@@ -116,7 +116,7 @@ public final class TelemetryService extends Service {
     }
     private void scheduleEnergy(){
         main.removeCallbacks(energyTick);
-        if(!automatic||uploader==null||!uploader.enabled())return;
+        if(!automatic||uploader==null)return;
         long delay=PollPolicy.energyDelay(energyBaselinePending,parked,lastEnergyCapture,SystemClock.elapsedRealtime());
         if(delay>=0)main.postDelayed(energyTick,delay);
     }
@@ -167,8 +167,12 @@ public final class TelemetryService extends Service {
                     if(!busy||ticket!=request)return;
                     if(!awake()){pauseCollection("Система засыпает · сбор остановлен");return;}
                     if(cycleEnergy){complete(result);return;}
+                    if(cycleAutomatic&&!startupSent){
+                        if(locationEnabled)try{result.put("location",location.result("Первый снимок отправлен без ожидания координат"));}catch(Exception ignored){}
+                        complete(result);return;
+                    }
                     if(locationEnabled&&canLocate()&&(!cycleAutomatic||automatic)){
-                        location.sample(PollPolicy.locationInterval(interval,cycleAutomatic&&!startupSent,cyclePark),cycleAutomatic,()->awake()&&(!cycleAutomatic||(automatic&&ignition.allows())),point->{if(busy&&ticket==request){try{result.put("location",point);}catch(Exception ignored){}complete(result);}});
+                        location.sample(PollPolicy.locationInterval(interval,cyclePark),cycleAutomatic,()->awake()&&(!cycleAutomatic||(automatic&&ignition.allows())),point->{if(busy&&ticket==request){try{result.put("location",point);}catch(Exception ignored){}complete(result);}});
                     }else{
                         if(locationEnabled)try{result.put("location",location.result("Для координат при автозапуске разреши геолокацию «Всегда» в Android"));}catch(Exception ignored){}
                         complete(result);
@@ -255,7 +259,7 @@ public final class TelemetryService extends Service {
         if(energy){
             lastEnergyCapture=SystemClock.elapsedRealtime();energyBaselinePending=false;
             if(automatic)sendEvent("energy",10000,result);
-            scheduleEnergy();publish();return;
+            scheduleEnergy();if(automatic)schedule();publish();return;
         }
         snapshot=result;
         if(cyclePark&&SystemClock.elapsedRealtime()-cycleStarted>=interval*60000L)cycleStarted=SystemClock.elapsedRealtime();
@@ -264,10 +268,10 @@ public final class TelemetryService extends Service {
     }
     private void sendEvent(String kind,int deadline){sendEvent(kind,deadline,lastAutomaticSnapshot);}
     private void sendEvent(String kind,int deadline,JSONObject sample){
-        if(uploader==null||!uploader.enabled())return;
+        if(uploader==null)return;
         try{JSONObject event=new JSONObject().put("schema_version",1).put("app_version",AppVersion.read(this)).put("boot_session_id",bootSession).put("session_id",driveSession).put("event_seq",++eventSequence).put("event_kind",kind).put("observed_at",java.time.Instant.now().toString()).put("observed_elapsed_ms",SystemClock.elapsedRealtime()).put("ignition",powerState).put("interval_seconds",interval*60).put("sample",sample==null?JSONObject.NULL:new JSONObject(sample.toString()));if(!startupSent&&!"vehicle_off".equals(kind)&&startupReport!=null)event.put("startup_diagnostics",new JSONObject(startupReport.toString()));uploader.send(event,deadline);}catch(Exception ignored){}
     }
-    void configureUpload(String address,boolean enabled)throws Exception{uploader.configure(address,enabled);if(enabled){startRouteTracking();scheduleEnergy();}else{stopRouteTracking(true);main.removeCallbacks(energyTick);}}
+    void configureUpload(String address,boolean enabled)throws Exception{uploader.configure(address,enabled);if(enabled)startRouteTracking();else stopRouteTracking(true);scheduleEnergy();if(automatic)schedule();}
     void uploadNow(){uploader.sendNow();}
     String uploadFailures(){return uploader==null?"[]":uploader.failedItems();}
     String uploadFailure(long id){return uploader==null?"":uploader.failedItem(id);}
@@ -279,7 +283,7 @@ public final class TelemetryService extends Service {
 
     private void fail(String reason){boolean wasAutomatic=automatic,wasEnergy=cycleEnergy,sendFailure=false;
         if(wasEnergy){
-            cancelRead();energyBaselinePending=false;lastEnergyCapture=SystemClock.elapsedRealtime();message="Не удалось сохранить энергию прогрева";scheduleEnergy();publish();return;
+            cancelRead();energyBaselinePending=false;lastEnergyCapture=SystemClock.elapsedRealtime();message="Не удалось сохранить энергию прогрева";scheduleEnergy();if(automatic)schedule();publish();return;
         }
         if(cycleAutomatic&&automatic&&!startupSent&&startupReport!=null&&ignition.allows()&&awake()){
             try{startupReport.put("telemetry_read_status","failed");}catch(JSONException ignored){}
@@ -290,9 +294,9 @@ public final class TelemetryService extends Service {
     }
     private void schedule(){
         main.removeCallbacks(tick);if(!automatic)return;
+        if(!startupSent&&energyBaselinePending){message="Сохраняю начальный снимок энергии";scheduleEnergy();return;}
         long now=SystemClock.elapsedRealtime(),delay=startupSent?PollPolicy.delay(interval,cycleStarted,now):startup.remaining(now);
         if(startupSent&&parking.pending())delay=Math.min(delay,Math.max(1,750-(now-lastCaptureEnd)));
-        if(!startupSent&&delay>0)message="Первое автообновление через "+((delay+999)/1000)+" с · ожидание запуска систем";
         main.postDelayed(tick,delay);
     }
     private void releaseCapture(boolean cancel){

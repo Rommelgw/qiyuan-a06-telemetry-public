@@ -185,13 +185,14 @@ public final class PollPolicyCheck {
         check(!PollPolicy.omitRollingAverages(true,"ID_ENERGY_BCU_STATUS",0));
         for(int state:new int[]{-252,-1,0,1,2,3,6,255})check(!PollPolicy.ignitionOn(state));
         check(PollPolicy.ignitionOn(4)&&PollPolicy.ignitionOn(5));
-        check(PollPolicy.minutes(1)==2&&PollPolicy.minutes(20)==5);
+        check(PollPolicy.minutes(1)==1&&PollPolicy.minutes(20)==5);
         check(PollPolicy.delay(5,1000,21000)==280000);
         check(PollPolicy.delay(2,1000,21000)==100000);
         check(PollPolicy.delay(2,1000,1000000)==1000); // One delayed read, never a catch-up burst.
-        check(PollPolicy.locationWait(1000,131000,PollPolicy.locationInterval(5,true,false))==0);
-        check(PollPolicy.locationInterval(5,false,false)==300000);
-        check(PollPolicy.locationInterval(5,false,true)==0);
+        check(PollPolicy.locationWait(1000,131000,PollPolicy.locationInterval(5,false))==170000);
+        check(PollPolicy.locationInterval(5,false)==300000);
+        check(PollPolicy.locationInterval(1,false)==60000);
+        check(PollPolicy.locationInterval(5,true)==0);
         check(PollPolicy.fixTime(1277000,1000000,300)==999700);
         check(PollPolicy.fixTime(990100,1000000,10000)==990100);
         check(PollPolicy.fixTime(0,1000000,119000)==881000);
@@ -241,11 +242,11 @@ public final class PollPolicyCheck {
         gate.update(4);check(gate.allows());gate.update(2);check(!gate.allows());gate.update(4);check(gate.allows());
         gate.sleep();check(!gate.allows());gate.update(4);check(!gate.allows());gate.wake();check(!gate.allows());
         gate.update(5);check(gate.allows());gate.invalidate();check(!gate.allows());gate.update(3);check(!gate.allows());
-        check(PollPolicy.energyDelay(true,false,0,0)==10000); // Capture the baseline before the full startup warm-up ends.
+        check(PollPolicy.energyDelay(true,false,0,0)==10000); // Capture the baseline before the first regular snapshot.
         check(PollPolicy.energyDelay(false,false,1000,61000)==-1); // Do not add energy traffic while driving.
         check(PollPolicy.energyDelay(false,true,0,0)==60000);
         check(PollPolicy.energyDelay(false,true,1000,31000)==30000);
         check(PollPolicy.energyDelay(false,true,1000,62000)==1000); // Never schedule a catch-up burst.
-        System.out.println("Power gating, 2–5 minute bounds, energy baseline/parking rate, location rate and invalid/stale fix checks passed.");
+        System.out.println("Power gating, 1–5 minute bounds, energy baseline/parking rate, location rate and invalid/stale fix checks passed.");
     }
 }

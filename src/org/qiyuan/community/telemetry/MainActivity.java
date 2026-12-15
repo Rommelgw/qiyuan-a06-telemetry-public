@@ -14,7 +14,7 @@ public final class MainActivity extends Activity {
     private WebView web;private final Handler main=new Handler(Looper.getMainLooper());
     private TelemetryService service;private UpdateManager updates;private boolean bound,visible;private String snapshot,state;
     private AlertDialog updatePrompt,downloadDialog;private ProgressBar downloadProgress;private TextView downloadText;private boolean retryInstallAfterPermission;
-    private int pendingInterval=5;private boolean pendingAuto;
+    private int pendingInterval=PollPolicy.DEFAULT_MINUTES;private boolean pendingAuto;
     private final TelemetryService.Observer observer=new TelemetryService.Observer(){
         public void changed(String data,String status){snapshot=data;state=status;renderState();}
         public void progress(int n,int total){js("window.setProgress("+n+","+total+")");}

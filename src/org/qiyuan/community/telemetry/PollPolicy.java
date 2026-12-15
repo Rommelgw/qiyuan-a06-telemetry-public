@@ -6,7 +6,7 @@ import java.util.List;
 /** Pure scheduling rules. No timers capable of waking the device. */
 final class PollPolicy {
     static final boolean DEFAULT_AUTOSTART=true, DEFAULT_LOCATION=true;
-    static final int DEFAULT_MINUTES=5;
+    static final int DEFAULT_MINUTES=2;
 
     static boolean requestInitialLocation(boolean enabled,boolean granted,boolean asked){
         return enabled&&!granted&&!asked;
@@ -100,7 +100,7 @@ final class PollPolicy {
     private static boolean turnIndicator(String key) {
         return "led.turnleft".equals(key) || "led.turnright".equals(key);
     }
-    static int minutes(int value){return Math.max(2,Math.min(5,value));}
+    static int minutes(int value){return Math.max(1,Math.min(5,value));}
     static boolean ignitionOn(int state){return state==4||state==5;}
     static long delay(int minutes,long started,long now){return Math.max(1000,minutes(minutes)*60000L-Math.max(0,now-started));}
     // A short baseline bounds the first minutes after ignition. Later samples run only while Park is confirmed.
@@ -110,9 +110,8 @@ final class PollPolicy {
         return last<=0?60000L:Math.max(1000L,60000L-Math.max(0L,now-last));
     }
     static long locationWait(long last,long now,long interval){return last<0||now<last?0:Math.max(0,interval-(now-last));}
-    // Startup has its own two-minute warmup. Keep the minimum spacing after a recent read.
-    static long locationInterval(int minutes,boolean startup,boolean parked){
-        return parked?0:(startup?2:minutes(minutes))*60000L;
+    static long locationInterval(int minutes,boolean parked){
+        return parked?0:minutes(minutes)*60000L;
     }
     // GPS wall time can run ahead of Android. Use the monotonic fix age if they disagree.
     static long fixTime(long providerTime,long wallTime,long ageMs){
