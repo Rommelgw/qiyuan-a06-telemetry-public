@@ -54,6 +54,13 @@ def test_invalid_claims(setup,change):
     assert post(ingest,sign(p)).status_code==401
     with connect(db,True) as c:assert c.execute('SELECT count(*) FROM messages').fetchone()[0]==0
 
+@pytest.mark.parametrize('interval_seconds',(60,120,180,240,300))
+def test_supported_intervals_are_accepted(setup,interval_seconds):
+    db,kp,key,sign,ingest,view=setup;p=packet();p['interval_seconds']=interval_seconds
+    assert post(ingest,sign(p)).status_code==204
+
+
+
 def test_bad_keys_and_body(setup):
     db,kp,key,sign,ingest,view=setup;p=packet()
     other=ec.generate_private_key(ec.SECP256R1())
@@ -187,6 +194,24 @@ def test_order_and_concurrent_replay(setup):
     newer=packet();save(db,newer)
     older.update(jti=uid(),event_seq=6);save(db,older)
     assert view.get('/api/latest?device=test-car').json()['event']['boot']==newer['boot_session_id']
+
+def test_late_old_boot_packet_does_not_replace_newer_current_state(setup):
+    db,_,_,_,_,view=setup
+    new=packet()
+    new.update(boot_session_id=uid(),session_id=uid(),event_seq=1,
+               observed_at='2026-01-01T12:00:00+00:00')
+    new['sample'].update(sample_id=uid(),captured_at='2026-01-01T12:00:00+00:00')
+    save(db,new)
+
+    late_old=packet()
+    late_old.update(boot_session_id=uid(),session_id=uid(),event_seq=1,
+                    observed_at='2026-01-01T11:00:00+00:00')
+    late_old['sample'].update(sample_id=uid(),captured_at='2026-01-01T11:00:00+00:00')
+    save(db,late_old)
+
+    current=view.get('/api/latest',params={'device':'test-car'}).json()['event']
+    assert current['boot']==new['boot_session_id']
+    assert current['seq']==new['event_seq']
 
 def test_rate_and_history_limits(setup):
     db,kp,key,sign,ingest,view=setup
@@ -344,6 +369,18 @@ def test_latest_position_survives_missing_and_older_fixes(setup):
     record(next_time)
     assert latest()['location']['fix_time']==next_time/1000
 
+def test_stale_location_fix_is_not_stored_in_metrics(setup):
+    db,_,_,_,_,_=setup
+    now=int(time.time()*1000)
+    p=packet()
+    p['sample']['location']={'age_seconds':121,'fix':{'latitude':55.75,'longitude':37.61,'accuracy_m':5,'time':now}}
+    save(db,p)
+    with connect(db,True) as c:
+        stored=json.loads(c.execute('SELECT metrics FROM samples').fetchone()['metrics'])
+    assert stored.get('latitude') is None and stored.get('longitude') is None
+    fresh=metrics({'location':{'age_seconds':120,'fix':{'latitude':55.75,'longitude':37.61,'accuracy_m':5,'time':now}}})
+    assert fresh['latitude']==55.75 and fresh['longitude']==37.61
+
 def test_private_chart_projection(setup):
     db,_,_,_,ingest,view=setup
     start=int(time.time())-9000
@@ -402,6 +439,46 @@ def test_route_prefers_dedicated_gps_points_with_speed(setup):
         dict(time=now-20,latitude=55.7500,longitude=37.6100,accuracy_m=5,speed_kmh=42),
         dict(time=now-10,latitude=55.7510,longitude=37.6110,accuracy_m=6,speed_kmh=47),
     ]
+
+def test_dedicated_route_sampling_preserves_endpoints(setup):
+    db,_,_,_,_,view=setup
+    start=int(time.time())-3600
+    boot=uid();session=uid()
+    for batch in range(3):
+        captured=[start+(batch*8+index)*10 for index in range(8)]
+        route=packet()
+        route.pop('sample')
+        route.update(boot_session_id=boot,session_id=session,event_seq=batch+1,event_kind='route',
+                     observed_at=datetime.fromtimestamp(captured[-1],timezone.utc).isoformat(),
+                     route_points=[
+                         dict(captured_at=datetime.fromtimestamp(point,timezone.utc).isoformat(),
+                              latitude=55.75+(point-start)/10000,longitude=37.61+(point-start)/10000,
+                              accuracy_m=5,speed_kmh=30)
+                         for point in captured
+                     ])
+        save(db,route)
+
+    data=view.get('/api/route',params=dict(device='test-car',start=start,end=start+230,points=7)).json()
+    assert data['total']==24 and data['sampled'] and len(data['points'])==7
+    assert [point['time'] for point in data['points']]==sorted(point['time'] for point in data['points'])
+    assert data['points'][0]['time']==start
+    assert data['points'][-1]['time']==start+230
+
+def test_dedicated_route_uses_validated_timestamp_parser(setup):
+    db,kp,key,sign,ingest,view=setup
+    now=int(time.time())
+    route=packet()
+    route.pop('sample')
+    route.update(event_kind='route',observed_at=datetime.fromtimestamp(now,timezone.utc).isoformat(),
+                 route_points=[
+                     dict(captured_at=datetime.fromtimestamp(now-20,timezone.utc).strftime('%Y%m%dT%H%M%S+0000'),
+                          latitude=55.75,longitude=37.61,accuracy_m=5,speed_kmh=30),
+                     dict(captured_at=datetime.fromtimestamp(now-10,timezone.utc).strftime('%Y%m%dT%H%M%S+0000'),
+                          latitude=55.76,longitude=37.62,accuracy_m=5,speed_kmh=31),
+                 ])
+    assert post(ingest,sign(route)).status_code==204
+    data=view.get('/api/route',params=dict(device='test-car',start=now-30,end=now+1)).json()
+    assert [point['time'] for point in data['points']]==[now-20,now-10]
 
 def test_gps_only_trips_are_separate_and_do_not_expose_coordinates(setup):
     from qiyuan.trips import GAP,gps_only_trips

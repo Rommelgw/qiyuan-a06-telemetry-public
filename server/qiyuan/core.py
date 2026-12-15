@@ -4,6 +4,7 @@ from datetime import datetime
 from pathlib import Path
 
 MAX_BODY = 512 * 1024
+MAX_LOCATION_AGE_SECONDS = 120
 METRICS = ('odometer_km','ev_lifetime_km','ice_lifetime_km','soc_pct','ev_range_km','fuel_pct','fuel_range_km')
 
 class Invalid(ValueError): pass
@@ -77,7 +78,7 @@ def validate(p):
     for key in ('jti','boot_session_id','session_id'): identifier(p.get(key))
     if type(p.get('event_seq')) is not int or not 0<p['event_seq']<2**53: raise Invalid('sequence')
     if p.get('event_kind') not in ('vehicle_on','vehicle_off','periodic','resume','parked','route','energy'): raise Invalid('event')
-    if p.get('interval_seconds') not in (120,180,240,300): raise Invalid('interval')
+    if p.get('interval_seconds') not in (60,120,180,240,300): raise Invalid('interval')
     if type(p.get('ignition')) is not int: raise Invalid('ignition')
     if p['event_kind']=='vehicle_off' and p['ignition'] not in (1,2,3): raise Invalid('off')
     if p['event_kind'] not in ('vehicle_off',) and p['ignition'] not in (4,5): raise Invalid('on')
@@ -120,7 +121,8 @@ def metrics(sample):
     m.update(lifetime_quality='owner_verified',charging_state=None,decoder_version=1)
     # No charging enum has been verified for this firmware. Preserve raw values, never guess.
     loc=sample.get('location'); fix=loc.get('fix') if isinstance(loc,dict) else None
-    if isinstance(fix,dict):
+    age=0 if not isinstance(loc,dict) or 'age_seconds' not in loc else bounds(loc.get('age_seconds'),0,MAX_LOCATION_AGE_SECONDS)
+    if isinstance(fix,dict) and age is not None:
         lat=bounds(fix.get('latitude'),-90,90);lon=bounds(fix.get('longitude'),-180,180)
         acc=bounds(fix.get('accuracy_m'),0,100000); t=bounds(fix.get('time'),1,10**14)
         if None not in (lat,lon,acc,t) and not fix.get('mock'):
@@ -234,9 +236,11 @@ def save(path,p):
         meta={k:v for k,v in p.items() if k!='sample'}
         row=db.execute('INSERT INTO messages(device,message_id,received,boot,seq,kind,observed,sample_id,hash,metadata,payload_hash) VALUES(?,?,?,?,?,?,?,?,?,?,?)',(dev,p['jti'],now,p['boot_session_id'],p['event_seq'],p['event_kind'],timestamp(p['observed_at']),s['sample_id'] if s else None,h,canonical(meta),stable))
         if p['event_kind'] not in ('route','energy'):
-            current=db.execute('SELECT * FROM current_state WHERE device=?',(dev,)).fetchone()
-            seen=db.execute("SELECT 1 FROM messages WHERE device=? AND boot=? AND kind NOT IN ('route','energy') AND message_id<>? LIMIT 1",(dev,p['boot_session_id'],p['jti'])).fetchone()
-            if current is None or (current['boot']==p['boot_session_id'] and current['seq']<p['event_seq']) or (current['boot']!=p['boot_session_id'] and seen is None):
+            current=db.execute('''SELECT c.boot,c.seq,m.observed
+                                  FROM current_state c JOIN messages m ON m.id=c.message_row
+                                  WHERE c.device=?''',(dev,)).fetchone()
+            observed=timestamp(p['observed_at'])
+            if current is None or (current['boot']==p['boot_session_id'] and current['seq']<p['event_seq']) or (current['boot']!=p['boot_session_id'] and observed>current['observed']):
                 db.execute('INSERT INTO current_state VALUES(?,?,?,?) ON CONFLICT(device) DO UPDATE SET boot=excluded.boot,seq=excluded.seq,message_row=excluded.message_row',(dev,p['boot_session_id'],p['event_seq'],row.lastrowid))
         db.execute('INSERT OR IGNORE INTO boots VALUES(?,?)',(dev,p['boot_session_id']))
         db.commit(); return True

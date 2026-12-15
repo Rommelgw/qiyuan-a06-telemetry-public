@@ -15,7 +15,7 @@ import java.util.UUID;
 
 /**
  * Durable, app-private outbox for telemetry events.
- * Rows are removed only after the ingest server confirms an accepted/idempotent event.
+ * Rows are removed only after the ingest server confirms durable storage with HTTP 204.
  */
 final class UploadQueue extends SQLiteOpenHelper {
     private static final String DATABASE = "telemetry_upload_queue.db";

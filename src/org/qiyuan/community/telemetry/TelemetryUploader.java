@@ -28,7 +28,7 @@ import javax.net.ssl.SSLParameters;
 import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
 
-/** Persistent uploader. A row is deleted only after a 2xx server response. */
+/** Persistent uploader. A row is deleted only after a 204 ingest response. */
 final class TelemetryUploader {
     private static final long UPLOAD_GAP_MS = 2100L; // server accepts 30 events/minute
     private static final long OFFLINE_RECHECK_MS = 30000L;
@@ -252,12 +252,12 @@ final class TelemetryUploader {
     }
 
     /** Persist first; network availability only controls when the FIFO is drained. */
-    void send(JSONObject event, int deadlineMs) {
-        if (closed) return;
+    boolean send(JSONObject event, int deadlineMs) {
+        if (closed) return false;
         if (!enabled()) {
             captureLog.record(event, null, "disabled", null, 0);
             publish();
-            return;
+            return false;
         }
         try {
             UploadQueue.Item item = queue.enqueue(new JSONObject(event.toString()), deadlineMs);
@@ -268,12 +268,14 @@ final class TelemetryUploader {
                     : "Нет интернета · сохранено в очереди: " + stats.count;
             publish();
             requestDrain(0);
+            return true;
         } catch (Exception e) {
             status = e.getMessage() != null && e.getMessage().contains("очередь заполнена")
                     ? e.getMessage()
                     : "Не удалось сохранить снимок в локальную очередь";
             captureLog.record(event, null, "not_queued", status, 0);
             publish();
+            return false;
         }
     }
 
@@ -394,7 +396,7 @@ final class TelemetryUploader {
         occupied = false;
 
         if (closed) return;
-        if (result.code >= 200 && result.code < 300 && generation == ticket) {
+        if (IngestResponse.confirmsDurableStorage(result.code) && generation == ticket) {
             try {
                 queue.remove(item.id);
                 captureLog.update(item.jti, "accepted", null, item.attempts + 1);
@@ -445,7 +447,10 @@ final class TelemetryUploader {
             return;
         }
 
-        if (result.code == 429) {
+        if (result.code >= 200 && result.code < 300) {
+            retryDelayMs = Math.min(MAX_RETRY_MS, Math.max(5000L, retryDelayMs * 2));
+            status = error + " · нет подтверждения сохранения · очередь сохранена: ";
+        } else if (result.code == 429) {
             retryDelayMs = 60000L;
             status = error + " · сервер ограничил скорость · очередь сохранена: ";
         } else {

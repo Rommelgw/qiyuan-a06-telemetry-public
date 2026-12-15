@@ -26,7 +26,14 @@ final class LocationSampler {
     void clear(){cancel();lastFix=null;sourceStates=new JSONArray();}
     void cancel(){generation++;if(scheduledStart!=null)main.removeCallbacks(scheduledStart);scheduledStart=null;if(deadline!=null)main.removeCallbacks(deadline);deadline=null;for(CancellationSignal signal:cancellations)signal.cancel();cancellations.clear();pending=0;}
     JSONObject result(String status){
-        JSONObject r=new JSONObject();try{r.put("status",status).put("sources",new JSONArray(sourceStates.toString()));if(lastFix!=null){r.put("fix",new JSONObject(lastFix.toString()));r.put("age_seconds",Math.max(0,(SystemClock.elapsedRealtime()-lastFix.optLong("elapsed_ms"))/1000));}}catch(Exception ignored){}return r;
+        JSONObject r=new JSONObject();try{
+            r.put("status",status).put("sources",new JSONArray(sourceStates.toString()));
+            if(lastFix!=null){
+                long age=Math.max(0,SystemClock.elapsedRealtime()-lastFix.optLong("elapsed_ms"));
+                r.put("age_seconds",age/1000);
+                if(age<=PollPolicy.MAX_FIX_AGE_MILLIS)r.put("fix",new JSONObject(lastFix.toString()));
+            }
+        }catch(Exception ignored){}return r;
     }
     private static void field(JSONObject object,String key,Object value){try{object.put(key,value);}catch(Exception ignored){}}
     private boolean valid(Location location){

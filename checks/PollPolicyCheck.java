@@ -247,6 +247,9 @@ public final class PollPolicyCheck {
         check(PollPolicy.energyDelay(false,true,0,0)==60000);
         check(PollPolicy.energyDelay(false,true,1000,31000)==30000);
         check(PollPolicy.energyDelay(false,true,1000,62000)==1000); // Never schedule a catch-up burst.
-        System.out.println("Power gating, 1–5 minute bounds, energy baseline/parking rate, location rate and invalid/stale fix checks passed.");
+        check(PollPolicy.powerRebindDelay(0)==1000&&PollPolicy.powerRebindDelay(1)==2000);
+        check(PollPolicy.powerRebindDelay(2)==5000&&PollPolicy.powerRebindDelay(3)==15000);
+        check(PollPolicy.powerRebindDelay(4)==30000&&PollPolicy.powerRebindDelay(99)==30000);
+        System.out.println("Power gating, 1–5 minute bounds, energy baseline/parking rate, location rate, observer recovery and invalid/stale fix checks passed.");
     }
 }

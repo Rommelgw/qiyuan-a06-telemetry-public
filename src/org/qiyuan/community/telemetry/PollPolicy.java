@@ -7,6 +7,7 @@ import java.util.List;
 final class PollPolicy {
     static final boolean DEFAULT_AUTOSTART=true, DEFAULT_LOCATION=true;
     static final int DEFAULT_MINUTES=2;
+    static final long MAX_FIX_AGE_MILLIS=120000L;
 
     static boolean requestInitialLocation(boolean enabled,boolean granted,boolean asked){
         return enabled&&!granted&&!asked;
@@ -109,6 +110,9 @@ final class PollPolicy {
         if(!parked)return -1L;
         return last<=0?60000L:Math.max(1000L,60000L-Math.max(0L,now-last));
     }
+    static long powerRebindDelay(int failures){
+        return failures<=0?1000L:failures==1?2000L:failures==2?5000L:failures==3?15000L:30000L;
+    }
     static long locationWait(long last,long now,long interval){return last<0||now<last?0:Math.max(0,interval-(now-last));}
     static long locationInterval(int minutes,boolean parked){
         return parked?0:minutes(minutes)*60000L;
@@ -119,5 +123,5 @@ final class PollPolicy {
         return providerTime<estimated-5000 || providerTime>estimated+5000 ? estimated : providerTime;
     }
     static boolean locationDue(long last,long now,long interval){return locationWait(last,now,interval)==0;}
-    static boolean validFix(double lat,double lon,float accuracy,long age){return Double.isFinite(lat)&&Double.isFinite(lon)&&lat>=-90&&lat<=90&&lon>=-180&&lon<=180&&Float.isFinite(accuracy)&&accuracy>=0&&age>=0&&age<=120000;}
+    static boolean validFix(double lat,double lon,float accuracy,long age){return Double.isFinite(lat)&&Double.isFinite(lon)&&lat>=-90&&lat<=90&&lon>=-180&&lon<=180&&Float.isFinite(accuracy)&&accuracy>=0&&age>=0&&age<=MAX_FIX_AGE_MILLIS;}
 }

@@ -167,9 +167,14 @@ def view_app(db_path=None,hosts=None):
         except (sqlite3.Error,OSError):return Response('Временно нет доступа к базе',status_code=503)
         r.headers.update({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin','Content-Security-Policy':"default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://api-maps.yandex.ru https://*.maps.yandex.net https://yastatic.net; style-src 'self' 'unsafe-inline' https://api-maps.yandex.ru https://yastatic.net; connect-src 'self' https://api-maps.yandex.ru https://*.maps.yandex.net https://yastatic.net; img-src 'self' data: blob: https://api-maps.yandex.ru https://*.maps.yandex.net; font-src 'self' data: https://api-maps.yandex.ru https://*.maps.yandex.net; worker-src 'self' blob: data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"})
         return r
+    def route_timestamp(value):
+        try:return timestamp(value)
+        except Invalid:return None
     def query(sql,args=()):
         db=connect(path,True)
-        try:return db.execute(sql,args).fetchall()
+        try:
+            db.create_function('route_timestamp',1,route_timestamp)
+            return db.execute(sql,args).fetchall()
         finally:db.close()
     @app.get('/health')
     def health():return storage_health(path)
@@ -234,24 +239,41 @@ def view_app(db_path=None,hosts=None):
         """Compact GPS route projection; never exposes raw vehicle snapshots."""
         if not math.isfinite(start+end) or end<=start or end-start>366*86400:
             raise HTTPException(400,'invalid_range')
-        route_rows=query("""SELECT metadata FROM messages
-                            WHERE device=? AND kind='route' AND observed BETWEEN ? AND ?
-                            ORDER BY observed,id LIMIT 3000""",(device,max(0,start-180),end+180))
-        route_points=[]
-        for row in route_rows:
-            try: batch=json.loads(row['metadata']).get('route_points',[])
-            except (ValueError,TypeError): continue
-            if not isinstance(batch,list): continue
-            for point in batch:
-                if not isinstance(point,dict): continue
-                try: captured=timestamp(point.get('captured_at'))
-                except Invalid: continue
-                if not start<=captured<=end: continue
-                route_points.append({'time':captured,'latitude':point['latitude'],'longitude':point['longitude'],
-                                     'accuracy_m':point['accuracy_m'],'speed_kmh':point.get('speed_kmh')})
-        if route_points:
-            route_points.sort(key=lambda point:point['time'])
-            return {'points':route_points[:10000],'total':len(route_points),'sampled':len(route_points)>10000}
+        dedicated=query("""WITH route_points AS (
+            SELECT json_extract(point.value,'$.captured_at') AS captured_at,
+                   json_extract(point.value,'$.latitude') AS latitude,
+                   json_extract(point.value,'$.longitude') AS longitude,
+                   json_extract(point.value,'$.accuracy_m') AS accuracy_m,
+                   json_extract(point.value,'$.speed_kmh') AS speed_kmh,
+                   route_timestamp(json_extract(point.value,'$.captured_at')) AS captured,
+                   m.id AS message_id, CAST(point.key AS INTEGER) AS point_index
+            FROM messages AS m, json_each(m.metadata,'$.route_points') AS point
+            WHERE m.device=? AND m.kind='route' AND m.observed BETWEEN ? AND ?
+        ), ordered AS (
+            SELECT *, row_number() OVER (ORDER BY captured,message_id,point_index)-1 AS pos,
+                   count(*) OVER () AS n
+            FROM route_points WHERE captured BETWEEN ? AND ?
+        ) SELECT captured_at,latitude,longitude,accuracy_m,speed_kmh,n FROM ordered
+          WHERE n<=? OR pos=0 OR (pos*(?-1))/(n-1)>((pos-1)*(?-1))/(n-1)
+          ORDER BY pos""",(device,start-300,end+480,start,end,points,points,points))
+        if dedicated:
+            route_points=[]
+            for row in dedicated:
+                try:
+                    captured=timestamp(row['captured_at'])
+                except Invalid:
+                    continue
+                latitude=bounds(row['latitude'],-90,90)
+                longitude=bounds(row['longitude'],-180,180)
+                accuracy=bounds(row['accuracy_m'],0.1,30)
+                speed=row['speed_kmh']
+                if speed is not None: speed=bounds(speed,0,250)
+                if None in (latitude,longitude,accuracy) or row['speed_kmh'] is not None and speed is None:
+                    continue
+                route_points.append({'time':captured,'latitude':latitude,'longitude':longitude,
+                                     'accuracy_m':accuracy,'speed_kmh':speed})
+            return {'points':route_points,'total':dedicated[0]['n'],
+                    'sampled':dedicated[0]['n']>points}
 
         ids=query("""WITH ordered AS (
             SELECT id, row_number() OVER (ORDER BY captured,id)-1 AS pos, count(*) OVER () AS n
