@@ -34,7 +34,8 @@ public final class TelemetryService extends Service {
                 if(!powered||!ignition.allows()||!awake()){parking.reset();parked=false;main.removeCallbacks(energyTick);return;}
                 parked=msg.arg1==4;
                 if(parked)scheduleEnergy();else main.removeCallbacks(energyTick);
-                if(parking.update(msg.arg1)&&automatic)schedule();return;
+                boolean enteredPark=parking.update(msg.arg1);
+                if(enteredPark&&automatic){finishRouteAtPark();schedule();}return;
             }
             if(msg.what==PowerWatchService.GEAR_UNKNOWN){parking.reset();parked=false;main.removeCallbacks(energyTick);return;}
             if(msg.what==PowerWatchService.STATE){
@@ -90,6 +91,11 @@ public final class TelemetryService extends Service {
         routeIgnition=PollPolicy.ignitionOn(powerState)?powerState:4;
         routeTracker.start();
         if(routePoints.size()>=12)flushRoutePoints();else scheduleRouteFlush();
+    }
+    private void finishRouteAtPark(){
+        if(routeTracker==null)return;
+        routeTracker.finish();
+        flushRoutePoints();
     }
     private void stopRouteTracking(boolean flush){stopRouteTracking(flush,false);}
     private void stopRouteTracking(boolean flush,boolean terminal){
