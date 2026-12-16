@@ -13,7 +13,7 @@ public final class TelemetryService extends Service {
     private final Handler main=new Handler(Looper.getMainLooper());
     private final LocalBinder binder=new LocalBinder();private Observer observer;
     private TelemetryUploader uploader;private final String bootSession=java.util.UUID.randomUUID().toString();private String driveSession=java.util.UUID.randomUUID().toString(),nextEvent="resume";private long eventSequence;private int powerState=-1;private boolean seenPower,powered;
-    private LocationSampler location;private RouteTracker routeTracker;private final RouteBatch<JSONObject> routePoints=new RouteBatch<>();private int routeIgnition=4;private Messenger capture;private boolean captureBound,busy,automatic,locationEnabled;
+    private LocationSampler location;private RouteTracker routeTracker;private final RouteBatch<JSONObject> routePoints=new RouteBatch<>();private boolean routeFirstPointPersisted;private int routeIgnition=4;private Messenger capture;private boolean captureBound,busy,automatic,locationEnabled;
     private boolean cycleEnergy,parked,energyBaselinePending;private long lastEnergyCapture;
     private final Runnable routeFlush=this::flushRoutePoints;
     private final Runnable energyTick=this::beginEnergy;
@@ -95,15 +95,18 @@ public final class TelemetryService extends Service {
         if(routeTracker!=null)routeTracker.stop();
         main.removeCallbacks(routeFlush);
         if(flush)flushRoutePoints();
+        routeFirstPointPersisted=false;
     }
-    private void discardRoutePoints(){main.removeCallbacks(routeFlush);routePoints.clear();}
+    private void discardRoutePoints(){main.removeCallbacks(routeFlush);routePoints.clear();routeFirstPointPersisted=false;}
     private void queueRoutePoint(JSONObject point){
         if(routePoints.size()>=24&&!flushRoutePoints()){
             message="GPS-маршрут ожидает сохранения; новая точка не добавлена";
             publish();return;
         }
         routePoints.add(point);
-        if(routePoints.size()>=12)flushRoutePoints();
+        if(!routeFirstPointPersisted){
+            if(flushRoutePoints())routeFirstPointPersisted=true;
+        }else if(routePoints.size()>=12)flushRoutePoints();
         else if(routePoints.size()==1)scheduleRouteFlush();
     }
     private void scheduleRouteFlush(){

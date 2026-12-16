@@ -52,6 +52,10 @@ final class RouteTracker {
             manager.requestLocationUpdates(provider, MIN_INTERVAL_MS, MIN_DISTANCE_METERS,
                     listener, main.getLooper());
             running = true;
+            try {
+                accept(manager.getLastKnownLocation(provider));
+            } catch (SecurityException | IllegalArgumentException ignored) {
+            }
         } catch (SecurityException | IllegalArgumentException ignored) {
             running = false;
         }
