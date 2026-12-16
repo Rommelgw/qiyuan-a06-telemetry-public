@@ -1,6 +1,6 @@
 import copy,json,time,uuid,sqlite3,subprocess,sys
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime,timezone
+from datetime import datetime,timezone,timedelta
 import jwt,pytest
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives import serialization
@@ -153,30 +153,34 @@ def test_dedup_off_and_conflict(setup):
 
 def test_energy_sample_is_stored_without_replacing_latest_state(setup):
     db,kp,key,sign,ingest,view=setup
+    today=datetime.now(timezone.utc).date()
+    def at(day, clock): return f'{day.isoformat()}T{clock}:00+00:00'
     previous=packet()
+    previous.update(observed_at=at(today-timedelta(days=1),'07:59'))
+    previous['sample']['captured_at']=at(today-timedelta(days=1),'07:59')
     assert post(ingest,sign(previous)).status_code==204
     energy=copy.deepcopy(previous)
     boot=uid()
-    energy.update(jti=uid(),boot_session_id=boot,session_id=uid(),event_seq=1,event_kind='energy',observed_at='2026-01-01T08:00:00+00:00')
-    energy['sample']=dict(sample_id=uid(),captured_at='2026-01-01T08:00:00+00:00',signals=[
+    energy.update(jti=uid(),boot_session_id=boot,session_id=uid(),event_seq=1,event_kind='energy',observed_at=at(today,'08:00'))
+    energy['sample']=dict(sample_id=uid(),captured_at=at(today,'08:00'),signals=[
         {'key':'ID_ENERGY_VEHICLE_CNSE_STATUS','source':'property','area':0,'status':'ok','value':[100,0,50]+[None]*9+[600]+[0]*11}
     ])
     assert post(ingest,sign(energy)).status_code==204
     later=copy.deepcopy(energy)
-    later.update(jti=uid(),event_seq=2,observed_at='2026-01-01T08:01:00+00:00')
-    later['sample']=dict(sample_id=uid(),captured_at='2026-01-01T08:01:00+00:00',signals=[
+    later.update(jti=uid(),boot_session_id=uid(),session_id=uid(),event_seq=1,observed_at=at(today,'08:01'))
+    later['sample']=dict(sample_id=uid(),captured_at=at(today,'08:01'),signals=[
         {'key':'ID_ENERGY_VEHICLE_CNSE_STATUS','source':'property','area':0,'status':'ok','value':[110,0,58]+[None]*9+[600]+[0]*11}
     ])
     assert post(ingest,sign(later)).status_code==204
     state=copy.deepcopy(previous)
-    state.update(jti=uid(),boot_session_id=boot,session_id=energy['session_id'],event_seq=3,observed_at='2026-01-01T08:02:00+00:00')
+    state.update(jti=uid(),boot_session_id=boot,session_id=energy['session_id'],event_seq=3,observed_at=at(today,'08:02'))
     state['sample']['sample_id']=uid()
-    state['sample']['captured_at']='2026-01-01T08:02:00+00:00'
+    state['sample']['captured_at']=at(today,'08:02')
     assert post(ingest,sign(state)).status_code==204
     latest=view.get('/api/latest?device=test-car').json()
     assert latest['event']['seq']==3
     assert latest['sample']['sample_id']==state['sample']['sample_id']
-    report=view.get('/api/trips',params={'device':'test-car','day':'2026-01-01','period':'day','tz':'UTC'}).json()
+    report=view.get('/api/trips',params={'device':'test-car','day':today.isoformat(),'period':'day','tz':'UTC'}).json()
     assert report['count']==1
     session=report['stationary_energy_sessions'][0]
     assert session['drive_kwh']==1 and session['aux_kwh']==.8 and session['energy_kwh']==1.8
@@ -184,6 +188,29 @@ def test_energy_sample_is_stored_without_replacing_latest_state(setup):
     with connect(db,True) as c:
         assert c.execute("SELECT count(*) FROM messages WHERE kind='energy'").fetchone()[0]==2
         assert c.execute('SELECT count(*) FROM samples').fetchone()[0]==4
+
+
+def test_stationary_energy_bridges_only_continuous_service_restarts():
+    from qiyuan.trips import stationary_energy_sessions
+    def row(time, boot, session, drive, aux):
+        return dict(
+            boot=boot,
+            metadata=json.dumps(dict(session_id=session)),
+            sample_id=uid(),
+            captured=time,
+            raw=json.dumps(dict(signals=[dict(
+                key='ID_ENERGY_VEHICLE_CNSE_STATUS', source='property', area=0,
+                status='ok', value=[drive,0,aux]+[0]*21)])),
+        )
+    first = row(0, uid(), uid(), 100, 50)
+    restart = row(60, uid(), uid(), 110, 58)
+    sessions = stationary_energy_sessions([first, restart])
+    assert len(sessions)==1
+    assert sessions[0]['samples']==2 and sessions[0]['energy_kwh']==1.8
+
+    assert not stationary_energy_sessions([first, restart], [60])
+    assert not stationary_energy_sessions([first, row(181, uid(), uid(), 110, 58)])
+    assert not stationary_energy_sessions([first, row(60, uid(), uid(), 0, 58)])
 
 
 def test_order_and_concurrent_replay(setup):

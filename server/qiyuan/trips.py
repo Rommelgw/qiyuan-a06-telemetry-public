@@ -8,6 +8,7 @@ from .core import Invalid, timestamp
 
 GAP = 20 * 60
 PARK_PAUSE = 10 * 60
+ENERGY_RESTART_GAP = 3 * 60
 
 
 def calendar_bounds(day, period):
@@ -232,43 +233,64 @@ def trip_usage(start,end):
     return usage
 
 
-def stationary_energy_sessions(rows):
+def stationary_energy_sessions(rows, boundaries=()):
     """Summarize property-only energy probes made while Park is confirmed.
 
-    There is deliberately no assumed vehicle-off boundary: the final reading is
-    the last observation the multimedia system managed to persist while alive.
+    A service restart has a new boot/session identity, so bridge only adjacent
+    probes within the normal sampling window and with no known trip or stop.
     """
-    grouped = {}
+    points = []
     for row in rows:
         try:
             metadata = json.loads(row['metadata'])
-            session = metadata.get('session_id')
+            session_id = metadata.get('session_id')
             counters = trip_counters(json.loads(row['raw']))
         except (TypeError, ValueError):
             continue
-        if not isinstance(session, str) or 'energy' not in counters:
+        if not isinstance(session_id, str) or 'energy' not in counters:
             continue
-        grouped.setdefault((row['boot'], session), []).append(dict(
-            time=row['captured'], sample_id=row['sample_id'], counters=counters))
+        points.append(dict(
+            identity=(row['boot'], session_id),
+            session_id=session_id,
+            time=row['captured'],
+            sample_id=row['sample_id'],
+            counters=counters,
+        ))
+    points.sort(key=lambda point: (point['time'], point['sample_id']))
+    boundaries = sorted(boundary for boundary in boundaries if number(boundary))
+    grouped = []
+    for point in points:
+        if not grouped:
+            grouped.append([point])
+            continue
+        previous = grouped[-1][-1]
+        same_session = previous['identity'] == point['identity']
+        restart_continues = (
+            point['time'] - previous['time'] <= ENERGY_RESTART_GAP
+            and bisect_right(boundaries, previous['time']) == bisect_right(boundaries, point['time'])
+            and trip_usage(previous['counters'], point['counters']).get('energy_delta') is not None
+        )
+        if same_session or restart_continues:
+            grouped[-1].append(point)
+        else:
+            grouped.append([point])
     sessions = []
-    for (_, session_id), points in grouped.items():
-        points.sort(key=lambda point: (point['time'], point['sample_id']))
-        if len(points) < 2:
+    for session_points in grouped:
+        if len(session_points) < 2:
             continue
-        usage = trip_usage(points[0]['counters'], points[-1]['counters'])
+        usage = trip_usage(session_points[0]['counters'], session_points[-1]['counters'])
         energy = usage.get('energy_delta')
         if energy is None:
             continue
         sessions.append(dict(
-            session_id=session_id,
-            start=points[0]['time'],
-            end=points[-1]['time'],
-            samples=len(points),
-            observed_seconds=max(0, round(points[-1]['time'] - points[0]['time'])),
+            session_id=session_points[0]['session_id'],
+            start=session_points[0]['time'],
+            end=session_points[-1]['time'],
+            samples=len(session_points),
+            observed_seconds=max(0, round(session_points[-1]['time'] - session_points[0]['time'])),
             drive_kwh=usage.get('drive_kwh'),
             aux_kwh=usage.get('aux_kwh'),
             energy_kwh=energy,
-            # Android can be killed before vehicle_off; do not claim this is a final reading.
             ending='last_observed',
         ))
     return sorted(sessions, key=lambda session: session['end'], reverse=True)
@@ -345,7 +367,13 @@ def report(query, device, day, period, zone=timezone.utc):
                          FROM messages m JOIN samples s ON s.device=m.device AND s.sample_id=m.sample_id
                          WHERE m.device=? AND m.kind='energy' AND m.observed>=? AND m.observed<?
                          ORDER BY s.captured,s.id""", args)
-    stationary_energy = stationary_energy_sessions(energy_rows)
+    energy_boundaries = query("""SELECT observed FROM messages
+                               WHERE device=? AND kind IN ('vehicle_off','route')
+                                 AND observed>=? AND observed<?
+                               ORDER BY observed,id""", args)
+    boundaries = [row['observed'] for row in energy_boundaries]
+    boundaries.extend(trip['start'] for trip in data['trips'])
+    stationary_energy = stationary_energy_sessions(energy_rows, boundaries)
     return dict(data, stationary_energy_sessions=stationary_energy,
                 stationary_energy_kwh=round(sum(session['energy_kwh'] for session in stationary_energy), 1),
                 stationary_aux_kwh=round(sum(session['aux_kwh'] for session in stationary_energy
