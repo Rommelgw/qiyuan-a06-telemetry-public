@@ -26,6 +26,7 @@ final class RouteTracker {
     private final Handler main;
     private final Consumer<JSONObject> callback;
     private LocationManager manager;
+    private String provider;
     private Location previous;
     private long previousTime;
     private boolean running;
@@ -47,18 +48,20 @@ final class RouteTracker {
             if (manager == null || !manager.isLocationEnabled()) return;
             Criteria criteria = new Criteria();
             criteria.setAccuracy(Criteria.ACCURACY_FINE);
-            String provider = manager.getBestProvider(criteria, true);
-            if (provider == null) return;
-            manager.requestLocationUpdates(provider, MIN_INTERVAL_MS, MIN_DISTANCE_METERS,
+            String selectedProvider = manager.getBestProvider(criteria, true);
+            if (selectedProvider == null) return;
+            manager.requestLocationUpdates(selectedProvider, MIN_INTERVAL_MS, MIN_DISTANCE_METERS,
                     listener, main.getLooper());
+            provider = selectedProvider;
             running = true;
-            try {
-                accept(manager.getLastKnownLocation(provider));
-            } catch (SecurityException | IllegalArgumentException ignored) {
-            }
+            acceptLastKnown(false);
         } catch (SecurityException | IllegalArgumentException ignored) {
             running = false;
         }
+    }
+
+    void finish() {
+        acceptLastKnown(true);
     }
 
     void stop() {
@@ -69,13 +72,22 @@ final class RouteTracker {
             }
         }
         running = false;
+        provider = null;
         previous = null;
         previousTime = 0;
     }
 
+    private void acceptLastKnown(boolean terminal) {
+        if (!running || manager == null || provider == null) return;
+        try {
+            accept(manager.getLastKnownLocation(provider), terminal);
+        } catch (SecurityException | IllegalArgumentException ignored) {
+        }
+    }
+
     private final LocationListener listener = new LocationListener() {
         @Override public void onLocationChanged(Location location) {
-            accept(location);
+            accept(location, false);
         }
 
         @Override public void onProviderEnabled(String provider) {}
@@ -85,7 +97,7 @@ final class RouteTracker {
         @Override public void onStatusChanged(String provider, int status, android.os.Bundle extras) {}
     };
 
-    private void accept(Location location) {
+    private void accept(Location location, boolean terminal) {
         if (!running || location == null || !location.hasAccuracy()
                 || location.isFromMockProvider()
                 || !Double.isFinite(location.getLatitude())
@@ -107,7 +119,7 @@ final class RouteTracker {
             double maxSpeed = location.hasSpeed() ? location.getSpeed() : 70.0;
             double plausibleDistance = Math.max(80.0, maxSpeed * (elapsed / 1000.0) * 2.5 + 50.0);
             if (distance > plausibleDistance) return;
-            if (distance < 8.0f && elapsed < 20_000L) return;
+            if (!terminal && distance < 8.0f && elapsed < 20_000L) return;
         }
 
         Double speedKmh = location.hasSpeed()

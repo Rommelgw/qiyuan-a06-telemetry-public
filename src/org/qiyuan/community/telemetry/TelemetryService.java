@@ -44,7 +44,7 @@ public final class TelemetryService extends Service {
                     if(ignition.allows()&&awake())activate();
                 }else{
                     boolean off=value==1||value==2||value==3;
-                    if(wasPowered||automatic||!off)pauseCollection(off?"Автомобиль выключен · ожидание следующего включения":"Статус питания неизвестен · сбор приостановлен");
+                    if(wasPowered||automatic||!off)pauseCollection(off?"Автомобиль выключен · ожидание следующего включения":"Статус питания неизвестен · сбор приостановлен",off);
                     if(off){powered=false;seenPower=true;if(wasPowered&&awake())sendEvent("vehicle_off",3000);location.clear();resetStartup();}
                 }
             }else{ignition.invalidate();pauseCollection("Статус питания недоступен · сбор приостановлен");}
@@ -91,7 +91,9 @@ public final class TelemetryService extends Service {
         routeTracker.start();
         if(routePoints.size()>=12)flushRoutePoints();else scheduleRouteFlush();
     }
-    private void stopRouteTracking(boolean flush){
+    private void stopRouteTracking(boolean flush){stopRouteTracking(flush,false);}
+    private void stopRouteTracking(boolean flush,boolean terminal){
+        if(terminal&&routeTracker!=null)routeTracker.finish();
         if(routeTracker!=null)routeTracker.stop();
         main.removeCallbacks(routeFlush);
         if(flush)flushRoutePoints();
@@ -134,8 +136,9 @@ public final class TelemetryService extends Service {
         scheduleRouteFlush();
         return false;
     }
-    private void pauseCollection(String why){
-        stopRouteTracking(true);
+    private void pauseCollection(String why){pauseCollection(why,false);}
+    private void pauseCollection(String why,boolean terminalRoutePoint){
+        stopRouteTracking(true,terminalRoutePoint);
         parking.reset();parked=false;automatic=false;main.removeCallbacks(tick);main.removeCallbacks(energyTick);cancelDiagnostics();if(!startupSent)startupReport=null;cancelRead();message=why;
         if(armed)try{promote();}catch(RuntimeException ignored){}
         publish();
