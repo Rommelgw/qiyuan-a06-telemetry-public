@@ -9,6 +9,7 @@ if [[ $# -gt 1 ]]; then
 fi
 
 ANDROID_SDK_ROOT=/opt/android-sdk
+export ANDROID_SDK_ROOT
 A06_KEYSTORE=/root/.a06-signing/release.p12
 A06_KEY_ALIAS=release
 update_dir=${A06_UPDATE_DIR:-/var/www/a06-update}
