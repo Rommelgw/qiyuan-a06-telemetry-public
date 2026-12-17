@@ -35,6 +35,7 @@ public final class EnergySchedulingCheck {
     static final class Startup {
         long remaining(long now){return 0;}
     }
+    static final long INITIAL_SNAPSHOT_FALLBACK_MS=15000L;
     final Handler main=new Handler();
     final Runnable tick=()->{},energyTick=()->{};
     final Startup startup=new Startup();
@@ -91,13 +92,13 @@ public final class EnergySchedulingCheck {
         s.energyBaselinePending=true;
         s.schedule();
         s.expectEnergy(91000);
-        check(!s.main.due.containsKey(s.tick),"startup waits for baseline");
+        check(Objects.equals(s.main.due.get(s.tick),96000L),"startup fallback must not wait indefinitely");
 
         s.main.removeCallbacks(s.energyTick);
         s.automatic=false;
         s.complete(new JSONObject());
         check(!s.main.due.containsKey(s.energyTick),"no sampling after collection stops");
-        System.out.println("Energy scheduling: startup, manual/periodic completion, overdue probe, parked cadence and driving/off gates passed.");
+        System.out.println("Energy scheduling: startup baseline fallback, manual/periodic completion, overdue probe, parked cadence and driving/off gates passed.");
     }
 '''
 code += '\n'.join(method(name) for name in ('complete', 'scheduleEnergy', 'schedule')) + '\n}\n'

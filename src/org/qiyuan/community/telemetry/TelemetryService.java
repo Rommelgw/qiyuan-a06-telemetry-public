@@ -8,6 +8,7 @@ import org.json.*;
 /** Single owner for manual/automatic reads. Lives in foreground only while user enabled polling. */
 public final class TelemetryService extends Service {
     static final String RESTORE="org.qiyuan.community.telemetry.RESTORE",START="org.qiyuan.community.telemetry.START_AUTO",STOP="org.qiyuan.community.telemetry.STOP_AUTO";
+    private static final long INITIAL_SNAPSHOT_FALLBACK_MS=15000L;
     interface Observer {void changed(String snapshot,String state);void progress(int n,int total);}
     final class LocalBinder extends Binder {TelemetryService service(){return TelemetryService.this;}}
     private final Handler main=new Handler(Looper.getMainLooper());
@@ -332,7 +333,10 @@ public final class TelemetryService extends Service {
     private void schedule(){
         main.removeCallbacks(tick);if(!automatic)return;
         scheduleEnergy();
-        if(!startupSent&&energyBaselinePending){message="Сохраняю начальный снимок энергии";return;}
+        if(!startupSent&&energyBaselinePending){
+            main.postDelayed(tick,INITIAL_SNAPSHOT_FALLBACK_MS);
+            return;
+        }
         long now=SystemClock.elapsedRealtime(),delay=startupSent?PollPolicy.delay(interval,cycleStarted,now):startup.remaining(now);
         if(startupSent&&parking.pending())delay=Math.min(delay,Math.max(1,750-(now-lastCaptureEnd)));
         main.postDelayed(tick,delay);
