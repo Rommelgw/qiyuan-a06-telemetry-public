@@ -316,15 +316,17 @@ public final class TelemetryService extends Service {
     }
     void exportIdentity(java.util.function.Consumer<String> callback){uploader.export(callback);}
 
-    private void fail(String reason){boolean wasAutomatic=automatic,wasEnergy=cycleEnergy,sendFailure=false;
+    private void fail(String reason){boolean wasAutomatic=automatic,automaticRead=cycleAutomatic,wasEnergy=cycleEnergy,sendFailure=false;
         if(wasEnergy){
             cancelRead();energyBaselinePending=false;lastEnergyCapture=SystemClock.elapsedRealtime();message="Не удалось сохранить энергию прогрева";scheduleEnergy();if(automatic)schedule();publish();return;
         }
-        if(cycleAutomatic&&automatic&&!startupSent&&startupReport!=null&&ignition.allows()&&awake()){
+        if(automaticRead&&automatic&&!startupSent&&startupReport!=null&&ignition.allows()&&awake()){
             try{startupReport.put("telemetry_read_status","failed");}catch(JSONException ignored){}
             startupSent=true;sendFailure=true;
         }
-        cancelRead();message=reason;if(wasAutomatic){ignition.invalidate();pauseCollection(reason);}else publish();
+        cancelRead();message=reason;
+        if(wasAutomatic&&automaticRead){ignition.invalidate();pauseCollection(reason);}
+        else{if(wasAutomatic)schedule();publish();}
         if(sendFailure){startupSent=false;sendEvent(nextEvent,10000,null);startupSent=true;nextEvent="periodic";}
     }
     private void schedule(){
