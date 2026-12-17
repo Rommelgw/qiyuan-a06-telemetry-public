@@ -329,7 +329,8 @@ public final class TelemetryService extends Service {
     }
     private void schedule(){
         main.removeCallbacks(tick);if(!automatic)return;
-        if(!startupSent&&energyBaselinePending){message="Сохраняю начальный снимок энергии";scheduleEnergy();return;}
+        scheduleEnergy();
+        if(!startupSent&&energyBaselinePending){message="Сохраняю начальный снимок энергии";return;}
         long now=SystemClock.elapsedRealtime(),delay=startupSent?PollPolicy.delay(interval,cycleStarted,now):startup.remaining(now);
         if(startupSent&&parking.pending())delay=Math.min(delay,Math.max(1,750-(now-lastCaptureEnd)));
         main.postDelayed(tick,delay);
