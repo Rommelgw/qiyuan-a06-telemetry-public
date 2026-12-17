@@ -9,6 +9,8 @@ from .core import Invalid, timestamp
 GAP = 20 * 60
 PARK_PAUSE = 10 * 60
 ENERGY_RESTART_GAP = 3 * 60
+GPS_COUNTER_ENDPOINT_GAP = 5 * 60
+EARTH_RADIUS_KM = 6371.0088
 
 
 def calendar_bounds(day, period):
@@ -144,6 +146,34 @@ def summarize(rows, parked, off, previous=None):
                 fills=sorted(fills,key=lambda f:f['end'],reverse=True))
 
 
+def gps_distance_km(points):
+    distance = 0.0
+    for previous, current in zip(points, points[1:]):
+        lat1, lon1 = math.radians(previous['latitude']), math.radians(previous['longitude'])
+        lat2, lon2 = math.radians(current['latitude']), math.radians(current['longitude'])
+        sin_lat = math.sin((lat2-lat1)/2)
+        sin_lon = math.sin((lon2-lon1)/2)
+        distance += EARTH_RADIUS_KM*2*math.asin(min(1,math.sqrt(
+            sin_lat*sin_lat+math.cos(lat1)*math.cos(lat2)*sin_lon*sin_lon)))
+    return round(distance, 3)
+
+
+def recover_gps_trip_usage(trips, energy_points):
+    """Attach bounded energy-counter deltas without treating GPS distance as odometer data."""
+    points = sorted((point for point in energy_points if number(point.get('time'))
+                     and point.get('counters')), key=lambda point: point['time'])
+    for trip in trips:
+        start, end = trip['start'], trip['end']
+        before = [point for point in points if start-GPS_COUNTER_ENDPOINT_GAP <= point['time'] <= start]
+        after = [point for point in points if end <= point['time'] <= end+GPS_COUNTER_ENDPOINT_GAP]
+        if not before or not after:
+            continue
+        first, last = before[-1], after[0]
+        if last['time'] <= first['time']:
+            continue
+        trip.update(trip_usage(first['counters'], last['counters']))
+
+
 def gps_only_trips(points, trips):
     """Return route segments unsupported by odometer-bearing snapshots."""
     points = sorted((point for point in points
@@ -173,7 +203,7 @@ def gps_only_trips(points, trips):
             continue
         result.append(dict(
             start=start, end=end, count=len(segment), gps_only=True, parked=False,
-            first_id=None, last_id=None, km=None, ev=None, ice=None,
+            first_id=None, last_id=None, km=None, gps_km=gps_distance_km(segment), ev=None, ice=None,
             soc=[None, None], fuel=[None, None],
         ))
     return result
@@ -341,6 +371,19 @@ def report(query, device, day, period, zone=timezone.utc):
                          WHERE device=? AND kind='route' AND observed>=? AND observed<?
                          ORDER BY observed,id LIMIT 3000""", args)
     gps_trips = gps_only_trips(route_points(route_rows, start, end), data['trips'])
+    energy_rows = query("""SELECT m.boot,m.metadata,s.sample_id,s.captured,s.raw
+                         FROM messages m JOIN samples s ON s.device=m.device AND s.sample_id=m.sample_id
+                         WHERE m.device=? AND m.kind='energy' AND m.observed>=? AND m.observed<?
+                         ORDER BY s.captured,s.id""", (device,start-GPS_COUNTER_ENDPOINT_GAP,end+GPS_COUNTER_ENDPOINT_GAP))
+    energy_points = []
+    for row in energy_rows:
+        try:
+            counters = trip_counters(json.loads(row['raw']))
+        except (TypeError, ValueError):
+            continue
+        if counters:
+            energy_points.append(dict(time=row['captured'], counters=counters))
+    recover_gps_trip_usage(gps_trips, energy_points)
     if gps_trips:
         data['trips'] = sorted([*data['trips'], *gps_trips], key=lambda trip: trip['end'], reverse=True)
         times = [value for value in (data['first'], data['last']) if value is not None]
@@ -363,17 +406,17 @@ def report(query, device, day, period, zone=timezone.utc):
                 by_id[sid].update(consumption(sample))
     for trip in ordinary_trips:
         trip.update(trip_usage(counters.get(trip['first_id'],{}),counters.get(trip['last_id'],{})))
-    energy_rows = query("""SELECT m.boot,m.metadata,s.sample_id,s.captured,s.raw
-                         FROM messages m JOIN samples s ON s.device=m.device AND s.sample_id=m.sample_id
-                         WHERE m.device=? AND m.kind='energy' AND m.observed>=? AND m.observed<?
-                         ORDER BY s.captured,s.id""", args)
+    stationary_energy_rows = query("""SELECT m.boot,m.metadata,s.sample_id,s.captured,s.raw
+                                    FROM messages m JOIN samples s ON s.device=m.device AND s.sample_id=m.sample_id
+                                    WHERE m.device=? AND m.kind='energy' AND m.observed>=? AND m.observed<?
+                                    ORDER BY s.captured,s.id""", args)
     energy_boundaries = query("""SELECT observed FROM messages
                                WHERE device=? AND kind IN ('vehicle_off','route')
                                  AND observed>=? AND observed<?
                                ORDER BY observed,id""", args)
     boundaries = [row['observed'] for row in energy_boundaries]
     boundaries.extend(trip['start'] for trip in data['trips'])
-    stationary_energy = stationary_energy_sessions(energy_rows, boundaries)
+    stationary_energy = stationary_energy_sessions(stationary_energy_rows, boundaries)
     return dict(data, stationary_energy_sessions=stationary_energy,
                 stationary_energy_kwh=round(sum(session['energy_kwh'] for session in stationary_energy), 1),
                 stationary_aux_kwh=round(sum(session['aux_kwh'] for session in stationary_energy

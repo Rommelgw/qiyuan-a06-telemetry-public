@@ -507,7 +507,7 @@ def test_dedicated_route_uses_validated_timestamp_parser(setup):
     data=view.get('/api/route',params=dict(device='test-car',start=now-30,end=now+1)).json()
     assert [point['time'] for point in data['points']]==[now-20,now-10]
 
-def test_gps_only_trips_are_separate_and_do_not_expose_coordinates(setup):
+def test_gps_only_trips_recover_gps_distance_and_energy_counters(setup):
     from qiyuan.trips import GAP,gps_only_trips
     db,_,_,_,_,view=setup
     start=datetime(2026,1,1,tzinfo=timezone.utc).timestamp()
@@ -521,13 +521,27 @@ def test_gps_only_trips_are_separate_and_do_not_expose_coordinates(setup):
         ])
         save(db,route)
 
+    def add_energy(offset,fuel,energy):
+        probe=packet()
+        probe.update(event_kind='energy',observed_at=datetime.fromtimestamp(start+offset,timezone.utc).isoformat())
+        probe['sample']=dict(sample_id=uid(),captured_at=datetime.fromtimestamp(start+offset,timezone.utc).isoformat(),signals=[
+            dict(key='ID_ENERGY_VEHICLE_FUEL_STATUS',source='property',area=0,status='ok',value=[fuel,0,fuel//2]+[0]*25),
+            dict(key='ID_ENERGY_VEHICLE_CNSE_STATUS',source='property',area=0,status='ok',value=[energy,0,energy//2]+[0]*21),
+        ])
+        save(db,probe)
+
+    add_energy(50,100,1000)
     add_route(60)
+    add_energy(190,108,1020)
     add_route(120+GAP+1)
     response=view.get('/api/trips',params=dict(device='test-car',period='day',day='2026-01-01',tz='UTC'))
     report=response.json()
     assert report['count']==0 and len(report['trips'])==2 and 'latitude' not in response.text
-    assert all(trip['gps_only'] and trip['km'] is None and trip['ev'] is None and trip['ice'] is None
-               and trip['soc']==[None,None] and trip['fuel']==[None,None] for trip in report['trips'])
+    recovered=next(trip for trip in report['trips'] if trip['start']==start+60)
+    assert recovered['gps_only'] and recovered['km'] is None and recovered['gps_km'] > 0
+    assert recovered['fuel_delta']==1.2 and recovered['energy_delta']==3
+    assert recovered['drive_kwh']==2 and recovered['aux_kwh']==1
+    assert 'latitude' not in response.text and 'longitude' not in response.text
     points=[dict(time=start+60,latitude=55.75,longitude=37.61),dict(time=start+120,latitude=55.751,longitude=37.611)]
     assert not gps_only_trips(points,[dict(start=start+90,end=start+180)])
 
