@@ -95,6 +95,8 @@ public final class EnergySchedulingCheck {
         check(Objects.equals(s.main.due.get(s.tick),96000L),"startup fallback must not wait indefinitely");
 
         s.main.removeCallbacks(s.energyTick);
+        check(Objects.equals(s.main.due.get(s.tick),96000L),
+              "startup fallback must survive a cancelled energy probe");
         s.automatic=false;
         s.complete(new JSONObject());
         check(!s.main.due.containsKey(s.energyTick),"no sampling after collection stops");
