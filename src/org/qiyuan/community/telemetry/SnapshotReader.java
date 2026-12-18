@@ -119,28 +119,37 @@ final class SnapshotReader {
                 signals.put(signal);
                 processed++;if(processed%12==0)progress.update(processed,planned);
             }
-            // One extra getter during charging only. Never serialize the BCU packet.
+            // One bounded getter per snapshot. Never serialize the BCU packet.
             if(manager!=null&&!cancelled.get()&&SystemClock.elapsedRealtime()<readsEnd){
+                boolean charging=false;
                 for(int i=0;i<signals.length();i++){
                     JSONObject lamp=signals.getJSONObject(i);
                     if(!"ID_ENERGY_PTLAMP_STATUS".equals(lamp.optString("key"))||
                             lamp.optInt("area",-1)!=0||!"ok".equals(lamp.optString("status")))continue;
                     JSONArray a=lamp.optJSONArray("value");
-                    if(a==null||!PollPolicy.timedCharge(a.opt(24)))break;
-                    planned++;
-                    try{
-                        CarPropertyValue<?> v=manager.getProperty(1100154624,0);
-                        readCount++;
-                        if(v!=null&&v.getStatus()==CarPropertyValue.STATUS_AVAILABLE){
-                            int minutes=PollPolicy.remainingMinutes(v.getValue());
+                    charging=a!=null&&PollPolicy.timedCharge(a.opt(24));
+                    break;
+                }
+                planned++;
+                try{
+                    CarPropertyValue<?> v=manager.getProperty(1100154624,0);
+                    readCount++;
+                    if(v!=null&&v.getStatus()==CarPropertyValue.STATUS_AVAILABLE){
+                        Object packet=v.getValue();
+                        int mean=PollPolicy.batteryMeanCode(packet);
+                        if(mean>=0)signals.put(new JSONObject().put("source","property")
+                            .put("key","ID_ENERGY_BCU_PARAMS_STATUS[16]").put("id",1100154624)
+                            .put("group","energy").put("area",0).put("status","ok")
+                            .put("timestamp_ns",v.getTimestamp()).put("value",mean));
+                        if(charging){
+                            int minutes=PollPolicy.remainingMinutes(packet);
                             if(minutes>0)signals.put(new JSONObject().put("source","property")
                                 .put("key","ID_ENERGY_BCU_PARAMS_STATUS[5]").put("id",1100154624)
                                 .put("group","energy").put("area",0).put("status","ok")
                                 .put("timestamp_ns",v.getTimestamp()).put("value",minutes));
                         }
-                    }catch(RuntimeException ignoredEstimate){/* Optional field, no retry. */}
-                    break;
-                }
+                    }
+                }catch(RuntimeException ignoredEstimate){/* Optional field, no retry. */}
             }
             if(!cancelled.get()){
                 long budget=automatic?Math.min(3000,Math.max(0,readsEnd-SystemClock.elapsedRealtime())):

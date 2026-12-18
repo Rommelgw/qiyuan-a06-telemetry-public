@@ -120,7 +120,11 @@ def metrics(sample):
     for k,key in [('ice_lifetime_km','vehicle.drive.totalMileageFuel'),('ev_lifetime_km','vehicle.drive.totalMileageElectricity')]:
         n=bounds(find(key,'virtual'),0,9999999)
         if n is not None and m['odometer_km'] is not None and n<=m['odometer_km']+1: m[k]=n
-    m['battery_temp_c']=bounds(find('vehicle.drive.averageTemperature','virtual'),-50,100)
+    bcu_code=find('ID_ENERGY_BCU_PARAMS_STATUS[16]','property')
+    if type(bcu_code) is int and 0<=bcu_code<=125:
+        m['battery_temp_c']=bounds(bcu_code-40,-50,100)
+    else:
+        m['battery_temp_c']=bounds(find('vehicle.drive.averageTemperature','virtual'),-50,100)
     if m['odometer_km'] and m['ice_lifetime_km']==m['ev_lifetime_km']==0: m['ice_lifetime_km']=m['ev_lifetime_km']=None
     m.update(lifetime_quality='owner_verified',charging_state=None,decoder_version=1)
     # No charging enum has been verified for this firmware. Preserve raw values, never guess.

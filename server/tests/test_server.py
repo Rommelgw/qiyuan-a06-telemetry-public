@@ -304,12 +304,18 @@ def test_backup_restore(setup,tmp_path):
 
 def test_decode_guards():
     def sig(k,v,source='property',**kw):return dict(key=k,value=v,source=source,status='ok',area=0,**kw)
-    sample={'signals':[sig('ID_DRIVE_TOTAL_MILE_VALUE',26000),sig('ID_DRIVE_REEV_TOTAL_MILE_VALUE',[8000,18000]),sig('soc.soc',255,'meter',topic='0x8001'),sig('fuel_left_percent',72,'meter',topic='other'),sig('vehicle.drive.averageTemperature',31.5,'virtual')]}
+    virtual=sig('vehicle.drive.averageTemperature',31.5,'virtual')
+    sample={'signals':[sig('ID_DRIVE_TOTAL_MILE_VALUE',26000),sig('ID_DRIVE_REEV_TOTAL_MILE_VALUE',[8000,18000]),sig('soc.soc',255,'meter',topic='0x8001'),sig('fuel_left_percent',72,'meter',topic='other'),virtual]}
     m=metrics(sample);assert m['odometer_km']==2600 and m['ev_lifetime_km']==1800 and m['ice_lifetime_km']==800
     assert m['soc_pct'] is None and m['fuel_pct'] is None and m['charging_state'] is None
     assert m['battery_temp_c']==31.5
+    sample['signals'].append(sig('ID_ENERGY_BCU_PARAMS_STATUS[16]',65))
+    assert metrics(sample)['battery_temp_c']==25
+    sample['signals'][-1]['value']=126
+    assert metrics(sample)['battery_temp_c']==31.5
+    virtual['value']=255
+    assert metrics(sample)['battery_temp_c'] is None
     sample['signals'][1]['value']=[0,0];assert metrics(sample)['ev_lifetime_km'] is None
-    sample['signals'][-1]['value']=255;assert metrics(sample)['battery_temp_c'] is None
 
 def test_revocation(setup):
     db,kp,key,sign,ingest,view=setup;keys=json.loads(kp.read_text());keys['known']['revoked']=True;kp.write_text(json.dumps(keys))

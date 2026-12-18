@@ -53,6 +53,19 @@ final class PollPolicy {
     static boolean timedCharge(Object status) {
         return Integer.valueOf(2).equals(status) || Integer.valueOf(3).equals(status);
     }
+    // The BCU reports maximum, minimum and mean cell temperatures with a +40 offset.
+    // Reject empty packets, unavailable codes and inconsistent temperatures.
+    static int batteryMeanCode(Object packet) {
+        if (!(packet instanceof int[] || packet instanceof Integer[]) ||
+                java.lang.reflect.Array.getLength(packet) <= 20) return -1;
+        Object high=java.lang.reflect.Array.get(packet,14);
+        Object low=java.lang.reflect.Array.get(packet,15);
+        Object mean=java.lang.reflect.Array.get(packet,16);
+        if (!(high instanceof Integer) || !(low instanceof Integer) || !(mean instanceof Integer)) return -1;
+        int maximum=(Integer)high, minimum=(Integer)low, average=(Integer)mean;
+        if (maximum<=0 || maximum>125 || minimum<0 || average<minimum || average>maximum) return -1;
+        return average;
+    }
     static int remainingMinutes(Object packet) {
         if (!(packet instanceof int[] || packet instanceof Integer[]) ||
                 java.lang.reflect.Array.getLength(packet) <= 5) return -1;

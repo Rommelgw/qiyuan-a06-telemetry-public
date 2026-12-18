@@ -18,6 +18,7 @@ import java.time.Instant;
 final class EnergySnapshotReader {
     private static final int ENERGY_CONSUMPTION = 1092636672; // GET_VEH_EGY_CNSE_INFO
     private static final int FUEL_CONSUMPTION = 1093739520;   // GET_ENERGY_VEHICLE_FUEL_STATUS
+    private static final int BCU_PARAMS = 1100154624;
 
     JSONObject read(Context context) throws Exception {
         long started = android.os.SystemClock.elapsedRealtime();
@@ -40,6 +41,7 @@ final class EnergySnapshotReader {
             if (!counterRead) {
                 throw new IllegalStateException("Счётчик электроэнергии недоступен");
             }
+            addBatteryTemperature(manager, signals);
             report.put("status", "complete");
         } finally {
             if (car != null) try {
@@ -49,6 +51,19 @@ final class EnergySnapshotReader {
             report.put("duration_ms", android.os.SystemClock.elapsedRealtime() - started);
         }
         return report;
+    }
+
+    private static void addBatteryTemperature(CarPropertyManager manager, JSONArray signals) {
+        try {
+            CarPropertyValue<?> property = manager.getProperty(BCU_PARAMS, 0);
+            if (property == null || property.getStatus() != CarPropertyValue.STATUS_AVAILABLE) return;
+            int mean = PollPolicy.batteryMeanCode(property.getValue());
+            if (mean >= 0) signals.put(new JSONObject().put("source", "property")
+                    .put("key", "ID_ENERGY_BCU_PARAMS_STATUS[16]").put("group", "energy")
+                    .put("id", BCU_PARAMS).put("area", 0).put("status", "ok")
+                    .put("timestamp_ns", property.getTimestamp()).put("value", mean));
+        } catch (Exception | LinkageError ignored) {
+        }
     }
 
     private static boolean addArray(CarPropertyManager manager, JSONArray signals, int id, String key) {

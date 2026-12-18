@@ -7,6 +7,15 @@ public final class PollPolicyCheck {
         check(PollPolicy.remainingMinutes(new Integer[]{0,0,0,0,0,46,125})==46);
         check(PollPolicy.remainingMinutes(new int[]{0,0,0,0,0,61})==61);
         for(Object x:new Object[]{null,0,new int[5],new Integer[6],new String[7],new int[6],new int[]{0,0,0,0,0,8191},new int[]{0,0,0,0,0,-255}})check(PollPolicy.remainingMinutes(x)==-1);
+        int[] bcu=new int[21];bcu[14]=70;bcu[15]=60;bcu[16]=65;
+        check(PollPolicy.batteryMeanCode(bcu)==65);
+        Integer[] boxedBcu=new Integer[21];boxedBcu[14]=70;boxedBcu[15]=60;boxedBcu[16]=65;
+        check(PollPolicy.batteryMeanCode(boxedBcu)==65);
+        boxedBcu[16]=null;check(PollPolicy.batteryMeanCode(boxedBcu)==-1);
+        bcu[14]=0;check(PollPolicy.batteryMeanCode(bcu)==-1);bcu[14]=126;check(PollPolicy.batteryMeanCode(bcu)==-1);
+        bcu[14]=70;bcu[15]=-1;check(PollPolicy.batteryMeanCode(bcu)==-1);bcu[15]=60;bcu[16]=59;check(PollPolicy.batteryMeanCode(bcu)==-1);
+        bcu[16]=71;check(PollPolicy.batteryMeanCode(bcu)==-1);
+        for(Object x:new Object[]{null,new int[20],new String[21]})check(PollPolicy.batteryMeanCode(x)==-1);
         check(PollPolicy.skipMeterField(true,"0x8001","fatel_fault_msg",""));
         check(PollPolicy.skipMeterField(true,"0x8001","fatel_fault_msg","  "));
         check(!PollPolicy.skipMeterField(false,"0x8001","fatel_fault_msg",""));
