@@ -261,6 +261,90 @@ def trip_usage(start,end):
     return usage
 
 
+MAX_ECONOMY_INTERVALS = 25000
+
+
+def economy_interval_pairs(rows):
+    observed = [row for row in rows if number(row.get('odometer_km')) and row['odometer_km'] >= 0]
+    return [(a, b) for a, b in zip(observed, observed[1:]) if b['time'] > a['time']]
+
+
+def iter_economy_intervals(pairs, counters, start, end, zone):
+    for a, b in pairs:
+        elapsed = b['time'] - a['time']
+        km = delta(a, b, 'odometer_km')
+        if km is not None and km > elapsed*260/3600+.3:
+            km = None
+        usage = trip_usage(counters.get(a['sample_id'], {}), counters.get(b['sample_id'], {}))
+        yield dict(start=a['time'], end=b['time'], km=km,
+                   fuel_delta=usage.get('fuel_delta'), energy_delta=usage.get('energy_delta'),
+                   period_boundary=a['time'] < start or b['time'] >= end,
+                   crosses_day=datetime.fromtimestamp(a['time'], zone).date() !=
+                               datetime.fromtimestamp(b['time'], zone).date())
+
+
+def economy_intervals(pairs, counters, start, end, zone):
+    """Project measured odometer intervals, including the preceding boundary sample."""
+    return list(iter_economy_intervals(pairs, counters, start, end, zone))
+
+
+def economy_days(intervals, zone, first, last):
+    """Group whole measured intervals by local end date; retain empty dates."""
+    days = {}
+    day = first
+    while day < last:
+        key = day.isoformat()
+        days[key] = dict(date=key, start=None, end=None, km=None, fuel_delta=None, energy_delta=None,
+                         coverage=dict(intervals=0, distance=0, fuel=0, energy=0,
+                                       period_boundary_intervals=0, cross_day_intervals=0,
+                                       partial=True, missing=[]))
+        day += timedelta(days=1)
+    for interval in intervals:
+        day_key = datetime.fromtimestamp(interval['end'], zone).date().isoformat()
+        item = days.get(day_key)
+        if item is None:
+            continue
+        if item['start'] is None:
+            item['start'] = interval['start']
+        item['end'] = interval['end']
+        coverage = item['coverage']
+        coverage['intervals'] += 1
+        coverage['period_boundary_intervals'] += int(interval['period_boundary'])
+        coverage['cross_day_intervals'] += int(interval['crosses_day'])
+        km = interval['km']
+        if km is not None:
+            item['km'] = (item['km'] or 0) + km
+            coverage['distance'] += 1
+        if interval['fuel_delta'] is not None:
+            item['fuel_delta'] = (item['fuel_delta'] or 0) + interval['fuel_delta']
+            coverage['fuel'] += 1
+        if interval['energy_delta'] is not None:
+            item['energy_delta'] = (item['energy_delta'] or 0) + interval['energy_delta']
+            coverage['energy'] += 1
+    for key, item in days.items():
+        coverage = item['coverage']
+        for field in ('km', 'fuel_delta', 'energy_delta'):
+            if item[field] is not None:
+                item[field] = round(item[field], 1)
+        local_day = date.fromisoformat(key)
+        day_start = datetime.combine(local_day, datetime.min.time(), tzinfo=zone).timestamp()
+        day_end = datetime.combine(local_day+timedelta(days=1), datetime.min.time(), tzinfo=zone).timestamp()
+        missing = []
+        if not coverage['intervals']:
+            missing.extend(('intervals', 'distance', 'fuel', 'energy', 'day_start', 'day_end'))
+        else:
+            for field in ('distance', 'fuel', 'energy'):
+                if coverage[field] < coverage['intervals']:
+                    missing.append(field)
+            if item['start'] > day_start:
+                missing.append('day_start')
+            if item['end'] < day_end:
+                missing.append('day_end')
+        coverage['missing'] = missing
+        coverage['partial'] = bool(missing)
+    return list(days.values())
+
+
 def stationary_energy_sessions(rows, boundaries=()):
     """Summarize property-only energy probes made while Park is confirmed.
 
@@ -366,7 +450,7 @@ def route_points(rows, start, end):
     return points
 
 
-def report(query, device, day, period, zone=timezone.utc):
+def report(query, device, day, period, zone=timezone.utc, economy=False):
     first, last = calendar_bounds(day,period)
     start, end = [datetime.combine(d,datetime.min.time(),tzinfo=zone).timestamp() for d in (first,last)]
     args = (device,start,end)
@@ -432,14 +516,31 @@ def report(query, device, day, period, zone=timezone.utc):
             fill['battery_temp_points'] = fill_points
             fill['battery_temp_start_c'] = fill_points[0]['value'] if fill_points else None
             fill['battery_temp_end_c'] = fill_points[-1]['value'] if fill_points else None
-    # Look up only the two endpoint packets per trip.
+    # Economy is opt-in: ordinary trip views fetch only their existing endpoints.
     ordinary_trips = [trip for trip in data['trips'] if not trip.get('gps_only')]
     by_id = {t['last_id']:t for t in ordinary_trips}
     counters = {}
-    ids = list(dict.fromkeys(sid for trip in ordinary_trips
-                             for sid in (trip['first_id'], trip['last_id'])))
-    for i in range(0,len(ids),24):
-        batch = ids[i:i+24]
+    pairs = []
+    if economy:
+        # This predecessor belongs only to economy, never trip or fill reconstruction.
+        # Skip energy probes and rows without a valid odometer as in the period rows.
+        economy_prior = query("""SELECT s.sample_id,s.captured,s.metrics FROM samples s
+                               WHERE s.device=? AND s.captured<?
+                                 AND json_type(s.metrics,'$.odometer_km') IN ('integer','real')
+                                 AND json_extract(s.metrics,'$.odometer_km')>=0
+                                 AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.device=s.device
+                                                 AND m.sample_id=s.sample_id AND m.kind='energy')
+                               ORDER BY s.captured DESC,s.id DESC LIMIT 1""", (device,start))
+        economy_rows = rows
+        if economy_prior:
+            r = economy_prior[0]
+            economy_rows = [dict(json.loads(r['metrics']),time=r['captured'],sample_id=r['sample_id']), *rows]
+        pairs = economy_interval_pairs(economy_rows)
+    ids = list(dict.fromkeys([sid for trip in ordinary_trips
+                              for sid in (trip['first_id'], trip['last_id'])] +
+                             [row['sample_id'] for pair in pairs for row in pair]))
+    for i in range(0,len(ids),200):
+        batch = ids[i:i+200]
         for r in query('SELECT sample_id,raw FROM samples WHERE device=? AND sample_id IN ('+
                        ','.join('?' for _ in batch)+')',(device,*batch)):
             sid=r['sample_id']
@@ -449,6 +550,14 @@ def report(query, device, day, period, zone=timezone.utc):
                 by_id[sid].update(consumption(sample))
     for trip in ordinary_trips:
         trip.update(trip_usage(counters.get(trip['first_id'],{}),counters.get(trip['last_id'],{})))
+    economy_data = {}
+    if economy:
+        intervals = economy_intervals(pairs[-MAX_ECONOMY_INTERVALS:], counters, start, end, zone)
+        daily_economy = economy_days(iter_economy_intervals(pairs, counters, start, end, zone), zone, first, last)
+        economy_data = dict(economy_intervals=intervals, economy_interval_count=len(pairs),
+                            economy_intervals_complete=len(pairs)<=MAX_ECONOMY_INTERVALS,
+                            economy_intervals_omitted=len(pairs)-len(intervals),
+                            economy_days=daily_economy)
     stationary_energy_rows = query("""SELECT m.boot,m.metadata,s.sample_id,s.captured,s.raw,s.metrics
                                     FROM messages m JOIN samples s ON s.device=m.device AND s.sample_id=m.sample_id
                                     WHERE m.device=? AND m.kind='energy' AND m.observed>=? AND m.observed<?
@@ -460,7 +569,7 @@ def report(query, device, day, period, zone=timezone.utc):
     boundaries = [row['observed'] for row in energy_boundaries]
     boundaries.extend(trip['start'] for trip in data['trips'])
     stationary_energy = stationary_energy_sessions(stationary_energy_rows, boundaries)
-    return dict(data, stationary_energy_sessions=stationary_energy,
+    return dict(data, **economy_data, stationary_energy_sessions=stationary_energy,
                 stationary_energy_kwh=round(sum(session['energy_kwh'] for session in stationary_energy), 1),
                 stationary_aux_kwh=round(sum(session['aux_kwh'] for session in stationary_energy
                                               if number(session.get('aux_kwh'))), 1),

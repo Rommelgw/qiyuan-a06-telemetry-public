@@ -222,7 +222,7 @@ def view_app(db_path=None,hosts=None):
     @app.get('/api/trips')
     def trips(device:str=Query(min_length=1,max_length=80),day:str=Query(min_length=10,max_length=10),
               period:str=Query(default='week',pattern='^(day|week|month|year)$'),
-              tz:str=Query(default='UTC',min_length=1,max_length=64)):
+              tz:str=Query(default='UTC',min_length=1,max_length=64),economy:bool=Query(default=False)):
         from datetime import date
         from .trips import report
         try:
@@ -231,7 +231,7 @@ def view_app(db_path=None,hosts=None):
             zone=ZoneInfo(tz)
         except (ValueError,ZoneInfoNotFoundError):
             raise HTTPException(400,'invalid_date_or_timezone')
-        return report(query,device,anchor,period,zone)
+        return report(query,device,anchor,period,zone,economy=economy)
 
     @app.get('/api/route')
     def route(device:str=Query(min_length=1,max_length=80),start:float=Query(ge=0),end:float=Query(ge=0),

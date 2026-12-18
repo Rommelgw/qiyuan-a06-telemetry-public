@@ -601,6 +601,196 @@ def test_gps_only_trips_recover_gps_distance_and_energy_counters(setup):
     assert not gps_only_trips(points,[dict(start=start+90,end=start+180)])
 
 
+def test_economy_intervals_include_parking_cross_day_and_invalid_counter_deltas(setup):
+    db,_,_,_,_,view=setup
+    base=datetime(2026,1,5,23,50,tzinfo=timezone.utc)
+
+    def add(minutes, km, fuel=None, energy=None, aux=None):
+        p=packet()
+        captured=base+timedelta(minutes=minutes)
+        p['observed_at']=captured.isoformat()
+        s=p['sample'];s['captured_at']=captured.isoformat()
+        signals=[]
+        if km is not None:
+            raw_odo=round(km*10)
+            signals.extend([
+                dict(key='ID_DRIVE_TOTAL_MILE_VALUE',source='property',area=0,status='ok',value=raw_odo),
+                dict(key='ID_DRIVE_REEV_TOTAL_MILE_VALUE',source='property',area=0,status='ok',value=[raw_odo//2,raw_odo-raw_odo//2]),
+            ])
+        if fuel is not None:
+            signals.append(dict(key='ID_ENERGY_VEHICLE_FUEL_STATUS',source='property',area=0,status='ok',
+                                value=[fuel,0,0]+[0]*25))
+        if energy is not None:
+            signals.append(dict(key='ID_ENERGY_VEHICLE_CNSE_STATUS',source='property',area=0,status='ok',
+                                value=[energy,0,aux]+[0]*21))
+        s['signals']=signals
+        save(db,p)
+
+    add(0,100,100,1000,100)
+    add(5,101,110,990,105)
+    add(9,101,115)  # Missing energy must not be treated as zero.
+    add(10,None,116)  # No odometer: next valid odometer interval spans this sample.
+    add(15,101,2,980,130)  # Fuel counter reset: it is unavailable, not zero.
+    add(20,102,7,970,140)
+    result=view.get('/api/trips',params=dict(device='test-car',day='2026-01-07',period='week',tz='UTC',economy='true'))
+    assert result.status_code==200
+    data=result.json()
+    intervals=data['economy_intervals']
+    assert len(intervals)==4
+    assert intervals[0]==dict(start=base.timestamp(),end=(base+timedelta(minutes=5)).timestamp(),
+                               km=1.0,fuel_delta=1.0,energy_delta=-0.5,
+                               period_boundary=False,crosses_day=False)
+    assert intervals[1]==dict(start=(base+timedelta(minutes=5)).timestamp(),
+                               end=(base+timedelta(minutes=9)).timestamp(),km=0.0,
+                               fuel_delta=0.5,energy_delta=None,period_boundary=False,crosses_day=False)
+    assert intervals[2]==dict(start=(base+timedelta(minutes=9)).timestamp(),
+                               end=(base+timedelta(minutes=15)).timestamp(),km=0.0,
+                               fuel_delta=None,energy_delta=None,period_boundary=False,crosses_day=True)
+    assert intervals[3]['km']==1.0 and intervals[3]['fuel_delta']==0.5 and intervals[3]['energy_delta']==0.0
+    assert intervals[2]['start'] < datetime(2026,1,6,tzinfo=timezone.utc).timestamp() < intervals[2]['end']
+    jan6=view.get('/api/trips',params=dict(device='test-car',day='2026-01-06',period='day',tz='UTC',economy='true')).json()
+    assert jan6['economy_interval_count']==2
+    assert jan6['economy_intervals']==[{**intervals[2], 'period_boundary':True},intervals[3]]
+    assert jan6['economy_intervals'][0]['period_boundary'] and jan6['economy_intervals'][0]['crosses_day']
+    assert not jan6['economy_intervals'][1]['period_boundary']
+    assert jan6['economy_days'][0]['date']=='2026-01-06'
+    assert jan6['economy_days'][0]['energy_delta']==0.0
+    assert jan6['economy_days'][0]['coverage']['period_boundary_intervals']==1
+    assert jan6['economy_days'][0]['coverage']['missing']==['fuel','energy','day_end']
+    assert data['economy_interval_count']==4 and data['economy_intervals_complete']
+    assert data['economy_intervals_omitted']==0
+    assert len(data['economy_days'])==7
+    assert data['economy_days'][:2]==[
+        dict(date='2026-01-05',start=intervals[0]['start'],end=intervals[1]['end'],km=1.0,
+             fuel_delta=1.5,energy_delta=-0.5,
+             coverage=dict(intervals=2,distance=2,fuel=2,energy=1,period_boundary_intervals=0,
+                           cross_day_intervals=0,partial=True,missing=['energy','day_start','day_end'])),
+        dict(date='2026-01-06',start=intervals[2]['start'],end=intervals[3]['end'],km=1.0,
+             fuel_delta=0.5,energy_delta=0.0,
+             coverage=dict(intervals=2,distance=2,fuel=1,energy=1,period_boundary_intervals=0,
+                           cross_day_intervals=1,partial=True,missing=['fuel','energy','day_end'])),
+    ]
+    assert data['economy_days'][2]['start'] is None and data['economy_days'][2]['coverage']['partial']
+    for key in ('start','end','km','fuel_delta','energy_delta'):
+        assert jan6['economy_days'][0][key]==data['economy_days'][1][key]
+    assert 'signals' not in result.text and 'raw' not in result.text
+
+
+def test_economy_intervals_are_partial_and_do_not_fabricate_counter_zeroes(setup):
+    db,_,_,_,_,view=setup
+    base=datetime(2026,2,1,tzinfo=timezone.utc)
+    for minute,km in [(2,500),(8,501)]:
+        p=packet();captured=base+timedelta(minutes=minute)
+        p['observed_at']=captured.isoformat();p['sample']['captured_at']=captured.isoformat()
+        p['sample']['signals']=[dict(key='ID_DRIVE_TOTAL_MILE_VALUE',source='property',area=0,status='ok',value=round(km*10))]
+        save(db,p)
+    report=view.get('/api/trips',params=dict(device='test-car',day='2026-02-01',period='day',tz='UTC',economy='true')).json()
+    assert report['economy_intervals']==[dict(start=(base+timedelta(minutes=2)).timestamp(),
+                                               end=(base+timedelta(minutes=8)).timestamp(),km=1.0,
+                                               fuel_delta=None,energy_delta=None,
+                                               period_boundary=False,crosses_day=False)]
+    assert report['economy_days'][0]['coverage']['missing']==['fuel','energy','day_start','day_end']
+
+
+def test_economy_rollups_are_complete_when_interval_output_is_capped(setup,monkeypatch):
+    db,_,_,_,_,view=setup
+    monkeypatch.setattr('qiyuan.trips.MAX_ECONOMY_INTERVALS',2)
+    base=datetime(2026,1,5,20,58,tzinfo=timezone.utc)
+    for i in range(4):
+        p=packet();at=base+timedelta(minutes=i)
+        p['observed_at']=at.isoformat();p['sample']['captured_at']=at.isoformat()
+        p['sample']['signals']=[
+            dict(key='ID_DRIVE_TOTAL_MILE_VALUE',source='property',area=0,status='ok',value=1000+i),
+            dict(key='ID_ENERGY_VEHICLE_FUEL_STATUS',source='property',area=0,status='ok',value=[100+i,0,0]+[0]*25),
+            dict(key='ID_ENERGY_VEHICLE_CNSE_STATUS',source='property',area=0,status='ok',value=[1000-i,0,100]+[0]*21),
+        ]
+        save(db,p)
+    # Energy probes do not subdivide or double count ordinary odometer intervals.
+    p=packet();p['event_kind']='energy';at=base+timedelta(seconds=90)
+    p['observed_at']=at.isoformat();p['sample']['captured_at']=at.isoformat()
+    p['sample']['signals']=[dict(key='ID_DRIVE_TOTAL_MILE_VALUE',source='property',area=0,status='ok',value=1001)]
+    save(db,p)
+    report=view.get('/api/trips',params=dict(device='test-car',day='2026-01-06',period='week',tz='Europe/Moscow',economy='true')).json()
+    assert report['economy_interval_count']==3 and not report['economy_intervals_complete']
+    assert report['economy_intervals_omitted']==1 and len(report['economy_intervals'])==2
+    assert [day['date'] for day in report['economy_days'][:2]]==['2026-01-05','2026-01-06']
+    assert [day['coverage']['intervals'] for day in report['economy_days'][:2]]==[1,2]
+    assert all(day['coverage']['partial'] for day in report['economy_days'])
+    assert sum(day['fuel_delta'] or 0 for day in report['economy_days'])==pytest.approx(.3)
+    assert sum(day['energy_delta'] or 0 for day in report['economy_days'])==pytest.approx(-.3)
+
+
+def test_economy_odometer_reset_does_not_erase_other_metrics(setup):
+    db,_,_,_,_,view=setup
+    base=datetime(2026,1,1,tzinfo=timezone.utc)
+    for i,odo in enumerate([1000,900,901]):
+        p=packet();at=base+timedelta(minutes=i)
+        p['observed_at']=at.isoformat();p['sample']['captured_at']=at.isoformat()
+        p['sample']['signals']=[
+            dict(key='ID_DRIVE_TOTAL_MILE_VALUE',source='property',area=0,status='ok',value=odo),
+            dict(key='ID_ENERGY_VEHICLE_FUEL_STATUS',source='property',area=0,status='ok',value=[100+i,0,0]+[0]*25),
+        ]
+        save(db,p)
+    report=view.get('/api/trips',params=dict(device='test-car',day='2026-01-01',period='day',tz='UTC',economy='true')).json()
+    assert [interval['km'] for interval in report['economy_intervals']]==[None,.1]
+    assert [interval['fuel_delta'] for interval in report['economy_intervals']]==[.1,.1]
+    assert report['economy_days'][0]['coverage']==dict(intervals=2,distance=1,fuel=2,energy=0,
+                                                        period_boundary_intervals=0,cross_day_intervals=0,
+                                                        partial=True,missing=['distance','energy','day_end'])
+    assert report['economy_days'][0]['energy_delta'] is None
+
+
+def test_economy_opt_in_avoids_decoding_all_raw_samples(setup, monkeypatch):
+    import qiyuan.trips as trips
+    db,_,_,_,_,view=setup
+    base=datetime(2026,1,1,tzinfo=timezone.utc)
+    for i in range(3):
+        p=packet();at=base+timedelta(minutes=5*i)
+        p['observed_at']=at.isoformat();p['sample']['captured_at']=at.isoformat()
+        p['sample']['signals']=[dict(key='ID_DRIVE_TOTAL_MILE_VALUE',source='property',area=0,status='ok',value=1000+i)]
+        save(db,p)
+    seen=[]
+    original=trips.trip_counters
+    def count_decodes(sample):
+        seen.append(sample['sample_id'])
+        return original(sample)
+    monkeypatch.setattr(trips,'trip_counters',count_decodes)
+    params=dict(device='test-car',day='2026-01-01',period='day',tz='UTC')
+    ordinary=view.get('/api/trips',params=params).json()
+    assert 'economy_intervals' not in ordinary and len(seen)==2
+    seen.clear()
+    detailed=view.get('/api/trips',params={**params,'economy':'true'}).json()
+    assert len(seen)==3 and len(detailed['economy_intervals'])==2
+    for key in ('trips','fills','total','count'):
+        assert detailed[key]==ordinary[key]
+
+
+def test_economy_cross_boundary_day_week_totals_and_signed_energy(setup):
+    db,_,_,_,_,view=setup
+    base=datetime(2026,1,5,23,58,tzinfo=timezone.utc)
+    for i,(fuel,energy) in enumerate([(100,1000),(101,999),(102,998),(103,997)]):
+        p=packet();at=base+timedelta(minutes=i*2)
+        p['observed_at']=at.isoformat();p['sample']['captured_at']=at.isoformat()
+        p['sample']['signals']=[
+            dict(key='ID_DRIVE_TOTAL_MILE_VALUE',source='property',area=0,status='ok',value=1000+i),
+            dict(key='ID_ENERGY_VEHICLE_FUEL_STATUS',source='property',area=0,status='ok',value=[fuel,0,0]+[0]*25),
+            dict(key='ID_ENERGY_VEHICLE_CNSE_STATUS',source='property',area=0,status='ok',value=[energy,0,100]+[0]*21),
+        ]
+        save(db,p)
+    params=dict(device='test-car',tz='UTC',economy='true')
+    daily=view.get('/api/trips',params={**params,'day':'2026-01-06','period':'day'}).json()
+    weekly=view.get('/api/trips',params={**params,'day':'2026-01-06','period':'week'}).json()
+    day=daily['economy_days'][0];week=weekly['economy_days'][1]
+    assert (day['km'],day['fuel_delta'],day['energy_delta'])==(.3,.3,-.3)
+    assert tuple(day[key] for key in ('km','fuel_delta','energy_delta'))==tuple(week[key] for key in ('km','fuel_delta','energy_delta'))
+    assert day['coverage']['period_boundary_intervals']==1 and week['coverage']['period_boundary_intervals']==0
+    assert day['coverage']['cross_day_intervals']==week['coverage']['cross_day_intervals']==1
+    assert daily['economy_intervals'][0]['start']==base.timestamp()
+    assert daily['economy_intervals'][0]['period_boundary']
+    assert daily['trips'][0]['start']==(base+timedelta(minutes=2)).timestamp()
+    assert daily['count']==3
+
+
 def test_trips_private_calendar_and_consumption(setup):
     from datetime import timedelta
     db,_,_,_,ingest,view=setup
@@ -620,6 +810,7 @@ def test_trips_private_calendar_and_consumption(setup):
     assert ingest.get('/api/trips',params=params).status_code==404
     resp=view.get('/api/trips',params=params);d=resp.json()
     assert 'latitude' not in resp.text and 'signals' not in resp.text
+    assert 'economy_intervals' not in d and 'economy_days' not in d
     assert d['count']==2 and d['total']==dict(km=1.1,ev=1,ice=.1,unassigned=0)
     assert len(d['trips'])==1 and d['trips'][0]['liters']==4.1 and d['trips'][0]['kwh']==6.3
     assert d['trips'][0]['fuel_delta']==.1 and d['trips'][0]['energy_delta']==.1
