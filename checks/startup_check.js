@@ -10,7 +10,10 @@ assert(render(base).includes('Проверка приложения недост
 const checked={...base,sources:[{...base.sources[0],status:'checked'}]};assert(render(checked).includes('В доступной истории сбоев не найдено'));
 const limited=render({...checked,truncated:true,sources:[{...checked.sources[0],package_name:'org.qiyuan.community.telemetry',limited:true}]});
 assert(limited.includes('часть записей')&&limited.includes('A06 Телеметрия')&&!limited.includes('предел истории'));
-for(const status of ['permission_denied','not_installed','unsupported'])assert(!render({...base,sources:[{...base.sources[0],status}]}).includes('A06 Телеметрия'));
+for(const [status,label] of [['permission_denied','Нет доступа к истории приложения'],['not_installed','Приложение не найдено']])assert(render({...base,sources:[{...base.sources[0],status}]}).includes(label));
+assert(render({...base,sources:[{...base.sources[0],status:'unsupported'}]}).includes('Недоступно в этой версии Android'));
 const bad={...checked,events:[{package_name:'<img src=x onerror=alert(1)>',process_name:'<script>evil</script>',time:'invalid',kind:'crash'}]};
 assert(!render(bad).includes('<script>'));assert(!render(bad).includes('<img'));assert(render(bad).includes('аварийно'));
-console.log('Startup presentation: identical copies, inaccessible != clean, bounded-history caveat, invalid dates and escaping passed.');
+const crash=render({...checked,crash_reports:[{process_name:'org.qiyuan.community.telemetry',source:'uncaught',time:'2024-01-01T10:01:00Z',exception_type:'<script>alert(1)</script>',frames:['<img src=x onerror=alert(1)>']}]});
+assert(crash.includes('&lt;script&gt;')&&!crash.includes('<script>'));assert(crash.includes('&lt;img'));
+console.log('Startup presentation: v1/v2 evidence, inaccessible != clean, bounded-history caveat, invalid dates and escaping passed.');

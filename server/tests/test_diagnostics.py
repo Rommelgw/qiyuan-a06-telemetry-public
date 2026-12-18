@@ -12,6 +12,15 @@ def report():
 def with_report():
     p=packet();p['startup_diagnostics']=report();p['observed_at']=stamp();return p
 
+def crash_report(source='uncaught',time=None):
+    return dict(process_name='org.qiyuan.community.telemetry',time=time or stamp(),source=source,exception_type='java.lang.IllegalStateException' if source=='uncaught' else '',frames=['at org.qiyuan.community.telemetry.MainActivity.onCreate(MainActivity.java:42)'])
+
+def report_v2():
+    d=report();d['schema_version']=2;d['crash_reports']=[crash_report(time=d['checked_at'])];return d
+
+def with_report_v2():
+    p=packet();p['startup_diagnostics']=report_v2();p['observed_at']=stamp();return p
+
 def test_report_roundtrip_private_and_pagination(setup):
     db,kp,key,sign,ingest,view=setup;p=with_report();assert post(ingest,sign(p)).status_code==204
     assert ingest.get('/api/diagnostics?device=test-car').status_code==404
@@ -53,3 +62,30 @@ def test_old_clients_and_unavailable_report_are_accepted(setup):
     db,kp,key,sign,ingest,view=setup;assert post(ingest,sign(packet())).status_code==204
     p=with_report();p['sample']=None;p['startup_diagnostics']['sources'][0]['status']='timeout';assert post(ingest,sign(p)).status_code==204
     assert view.get('/api/diagnostics?device=test-car').json()['reports'][0]['report']['sources'][0]['status']=='timeout'
+
+
+def test_report_v2_roundtrip_and_filtered_trace(setup):
+    db,kp,key,sign,ingest,view=setup;p=with_report_v2();assert post(ingest,sign(p)).status_code==204
+    report=view.get('/api/diagnostics?device=test-car').json()['reports'][0]['report']
+    assert report['schema_version']==2 and report['crash_reports'][0]['exception_type']=='java.lang.IllegalStateException'
+    assert report['crash_reports'][0]['frames']==['at org.qiyuan.community.telemetry.MainActivity.onCreate(MainActivity.java:42)']
+    filtered=report_view(report);assert filtered['crash_reports'][0]['fingerprint'] and len(filtered['crash_reports'][0]['fingerprint'])==64
+
+
+def test_report_v2_rejects_unfiltered_or_unbounded_trace():
+    d=report_v2();now=datetime.fromisoformat(d['checked_at']).timestamp();validate_report(d,now)
+    for mutate in (
+        lambda x:x['crash_reports'][0]['frames'].__setitem__(0,'at Example.run(Main.java:1)\\nSECRET'),
+        lambda x:x['crash_reports'][0].__setitem__('exception_type','java.lang.Error: private message'),
+        lambda x:x['crash_reports'][0].__setitem__('extra','logcat'),
+        lambda x:x.__setitem__('crash_reports',[crash_report()]*5),
+        lambda x:x['crash_reports'][0]['frames'].__setitem__(0,'x'*241),
+    ):
+        broken=copy.deepcopy(d);mutate(broken)
+        with pytest.raises(Invalid):validate_report(broken,now)
+
+
+def test_report_v2_accepts_android_trace_frames():
+    d=report_v2();d['crash_reports']=[crash_report('exit_trace',time=d['checked_at'])]
+    d['crash_reports'][0]['frames']=['#00 pc 0x1a2b libc.so (abort+12)']
+    validate_report(d,datetime.fromisoformat(d['checked_at']).timestamp())

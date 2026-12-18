@@ -20,7 +20,7 @@
  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
  <uses-feature android:name="android.hardware.location.gps" android:required="false" />
  <queries><package android:name="com.incall.apps.coreservice" /></queries>
- <application android:allowBackup="false" android:label="A06 Телеметрия" android:icon="@mipmap/ic_launcher" android:theme="@android:style/Theme.Material.NoActionBar" android:usesCleartextTraffic="false">
+ <application android:name=".TelemetryApplication" android:allowBackup="false" android:label="A06 Телеметрия" android:icon="@mipmap/ic_launcher" android:theme="@android:style/Theme.Material.NoActionBar" android:usesCleartextTraffic="false">
   <uses-library android:name="android.car" android:required="false" />
   <provider android:name=".UpdateFileProvider" android:authorities="org.qiyuan.community.telemetry.update" android:exported="false" android:grantUriPermissions="true" />
   <activity android:name=".MainActivity" android:launchMode="singleTop" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden">

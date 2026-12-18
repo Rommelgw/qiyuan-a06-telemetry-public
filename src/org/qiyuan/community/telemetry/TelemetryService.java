@@ -299,13 +299,13 @@ public final class TelemetryService extends Service {
         }
         snapshot=result;
         if(cyclePark&&SystemClock.elapsedRealtime()-cycleStarted>=interval*60000L)cycleStarted=SystemClock.elapsedRealtime();
-        if(cycleAutomatic&&automatic){lastAutomaticSnapshot=result;if(!startupSent&&startupReport!=null)try{startupReport.put("telemetry_read_status","complete");}catch(JSONException ignored){}sendEvent(cyclePark?"parked":nextEvent,10000);if(!cyclePark){startupSent=true;nextEvent="periodic";}}
+        if(cycleAutomatic&&automatic){lastAutomaticSnapshot=result;if(!startupSent&&startupReport!=null)try{startupReport.put("telemetry_read_status","complete");}catch(JSONException ignored){}boolean queued=sendEvent(cyclePark?"parked":nextEvent,10000,lastAutomaticSnapshot);if(!startupSent&&queued&&diagnostics!=null)diagnostics.acknowledgeCrashReports(startupReport);if(!cyclePark){startupSent=true;nextEvent="periodic";}}
         if(automatic)schedule();publish();
     }
     private void sendEvent(String kind,int deadline){sendEvent(kind,deadline,lastAutomaticSnapshot);}
-    private void sendEvent(String kind,int deadline,JSONObject sample){
-        if(uploader==null)return;
-        try{JSONObject event=new JSONObject().put("schema_version",1).put("app_version",AppVersion.read(this)).put("boot_session_id",bootSession).put("session_id",driveSession).put("event_seq",++eventSequence).put("event_kind",kind).put("observed_at",java.time.Instant.now().toString()).put("observed_elapsed_ms",SystemClock.elapsedRealtime()).put("ignition",powerState).put("interval_seconds",interval*60).put("sample",sample==null?JSONObject.NULL:new JSONObject(sample.toString()));if(!startupSent&&!"vehicle_off".equals(kind)&&startupReport!=null)event.put("startup_diagnostics",new JSONObject(startupReport.toString()));uploader.send(event,deadline);}catch(Exception ignored){}
+    private boolean sendEvent(String kind,int deadline,JSONObject sample){
+        if(uploader==null)return false;
+        try{JSONObject event=new JSONObject().put("schema_version",1).put("app_version",AppVersion.read(this)).put("boot_session_id",bootSession).put("session_id",driveSession).put("event_seq",++eventSequence).put("event_kind",kind).put("observed_at",java.time.Instant.now().toString()).put("observed_elapsed_ms",SystemClock.elapsedRealtime()).put("ignition",powerState).put("interval_seconds",interval*60).put("sample",sample==null?JSONObject.NULL:new JSONObject(sample.toString()));if(!startupSent&&!"vehicle_off".equals(kind)&&startupReport!=null)event.put("startup_diagnostics",new JSONObject(startupReport.toString()));return uploader.send(event,deadline);}catch(Exception ignored){return false;}
     }
     void configureUpload(String address,boolean enabled)throws Exception{uploader.configure(address,enabled);if(enabled)startRouteTracking();else{stopRouteTracking(false);discardRoutePoints();}scheduleEnergy();if(automatic)schedule();}
     void uploadNow(){uploader.sendNow();}
@@ -328,7 +328,7 @@ public final class TelemetryService extends Service {
         cancelRead();message=reason;
         if(wasAutomatic&&automaticRead){ignition.invalidate();pauseCollection(reason);}
         else{if(wasAutomatic)schedule();publish();}
-        if(sendFailure){startupSent=false;sendEvent(nextEvent,10000,null);startupSent=true;nextEvent="periodic";}
+        if(sendFailure){startupSent=false;if(sendEvent(nextEvent,10000,null)&&diagnostics!=null)diagnostics.acknowledgeCrashReports(startupReport);startupSent=true;nextEvent="periodic";}
     }
     private void schedule(){
         main.removeCallbacks(tick);if(!automatic)return;
