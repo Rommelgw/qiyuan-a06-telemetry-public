@@ -654,6 +654,21 @@ def test_trip_gaps_parking_and_charging():
       for k,v in [('ID_ENERGY_VEHICLE_FUEL_STATUS',511),('ID_ENERGY_VEHICLE_CNSE_STATUS',1023)]]})=={}
     assert summarize([row(0,101)],set(),[])['total']['km'] is None
 
+def test_replenishment_ignores_packets_without_level_and_odometer():
+    from qiyuan.trips import replenishments
+    def row(seconds, soc=None, km=None, fuel=None):
+        return dict(time=seconds, sample_id=str(seconds), soc_pct=soc, odometer_km=km, fuel_pct=fuel)
+
+    rows = [row(0,17,2926.1), row(17), row(78), row(1992), row(1994,74,2926.1),
+            row(2053), row(2115), row(2116,77,2926.1), row(2236,80,2926.1),
+            row(2358,82,2926.1), row(2478,83,2926.1), row(2598,82,2926.5)]
+    assert replenishments(rows,'soc_pct','charge') == [dict(
+        kind='charge', start=0, end=2478, before=17, after=83, sample_id='2478')]
+    assert not replenishments([row(0,17,100), row(60), row(1800,74,120)],'soc_pct','charge')
+    assert not replenishments([row(0,17,100), row(60,20), row(1800,74,100)],'soc_pct','charge')
+    assert replenishments([row(0,km=100,fuel=20), row(60), row(1800,km=100,fuel=30)],
+                          'fuel_pct','fuel')[0]['after'] == 30
+
 def test_trip_calendar():
     from qiyuan.trips import calendar_bounds
     from datetime import date
