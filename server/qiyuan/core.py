@@ -5,7 +5,7 @@ from pathlib import Path
 
 MAX_BODY = 512 * 1024
 MAX_LOCATION_AGE_SECONDS = 120
-METRICS = ('odometer_km','ev_lifetime_km','ice_lifetime_km','soc_pct','ev_range_km','fuel_pct','fuel_range_km')
+METRICS = ('odometer_km','ev_lifetime_km','ice_lifetime_km','soc_pct','ev_range_km','fuel_pct','fuel_range_km','battery_temp_c')
 
 class Invalid(ValueError): pass
 class Conflict(ValueError): pass
@@ -120,6 +120,7 @@ def metrics(sample):
     for k,key in [('ice_lifetime_km','vehicle.drive.totalMileageFuel'),('ev_lifetime_km','vehicle.drive.totalMileageElectricity')]:
         n=bounds(find(key,'virtual'),0,9999999)
         if n is not None and m['odometer_km'] is not None and n<=m['odometer_km']+1: m[k]=n
+    m['battery_temp_c']=bounds(find('vehicle.drive.averageTemperature','virtual'),-50,100)
     if m['odometer_km'] and m['ice_lifetime_km']==m['ev_lifetime_km']==0: m['ice_lifetime_km']=m['ev_lifetime_km']=None
     m.update(lifetime_quality='owner_verified',charging_state=None,decoder_version=1)
     # No charging enum has been verified for this firmware. Preserve raw values, never guess.

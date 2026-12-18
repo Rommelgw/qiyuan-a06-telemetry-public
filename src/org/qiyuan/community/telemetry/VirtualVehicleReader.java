@@ -13,8 +13,11 @@ final class VirtualVehicleReader {
     static final String[] KEYS={"vehicle.drive.totalMileageElectricity","vehicle.drive.totalMileageFuel",
         "vehicle.drive.totalVoltage","vehicle.drive.totalCurrent","vehicle.drive.averageTemperature"};
     static JSONArray read(Context context,AtomicBoolean cancelled,long budgetMs)throws JSONException {
+        return read(context,cancelled,budgetMs,KEYS);
+    }
+    static JSONArray read(Context context,AtomicBoolean cancelled,long budgetMs,String... keys)throws JSONException {
         Map<String,JSONObject> rows=new LinkedHashMap<>();
-        for(String key:KEYS)rows.put(key,new JSONObject().put("source","virtual").put("key",key)
+        for(String key:keys)rows.put(key,new JSONObject().put("source","virtual").put("key",key)
             .put("group","energy").put("status","unavailable").put("detail","Штатный сервис не ответил")
             .put("interpretation","Значение уже преобразовано штатным приложением; время измерения неизвестно"));
         AtomicReference<IBinder> target=new AtomicReference<>();CountDownLatch ready=new CountDownLatch(1);
@@ -40,7 +43,7 @@ final class VirtualVehicleReader {
             executor=Executors.newSingleThreadExecutor();
             Future<String> response=executor.submit(()->{
                 if(!DESCRIPTOR.equals(binder.getInterfaceDescriptor()))throw new SecurityException("Неизвестный интерфейс");
-                JSONObject params=new JSONObject().put("pkeys",new JSONArray(Arrays.asList(KEYS))).put("BOOL_IS_SYNC",true);
+                JSONObject params=new JSONObject().put("pkeys",new JSONArray(Arrays.asList(keys))).put("BOOL_IS_SYNC",true);
                 Parcel in=Parcel.obtain(),out=Parcel.obtain();
                 try{
                     in.writeInterfaceToken(DESCRIPTOR);

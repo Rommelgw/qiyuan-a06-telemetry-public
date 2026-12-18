@@ -24,6 +24,9 @@ final class UploadFields {
         return v instanceof String && ((String)v).length() <= 16 &&
                 ((String)v).matches("-?[0-9]+(\\.[0-9]+)?");
     }
+    static boolean virtual(String key, Object value) {
+        return "vehicle.drive.averageTemperature".equals(key) && numeric(value);
+    }
     static boolean meter(String topic, String key, Object value) {
         if (!numeric(value)) return false;
         if ("0x8001".equals(topic)) return METRICS.contains(key);

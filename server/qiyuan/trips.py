@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta, timezone
 import json
 import math
 
-from .core import Invalid, timestamp
+from .core import Invalid, bounds, timestamp
 
 GAP = 20 * 60
 PARK_PAUSE = 10 * 60
@@ -86,7 +86,7 @@ def replenishments(rows, key, kind):
     return found
 
 
-def summarize(rows, parked, off, previous=None):
+def summarize(rows, parked, off, previous=None, fill_rows=None):
     observed = [r for r in rows if number(r.get('odometer_km'))]
     trips = []
     begin = last = None
@@ -139,7 +139,7 @@ def summarize(rows, parked, off, previous=None):
     covered = round(sum(t['km'] for t in trips),1)
     total['unassigned'] = round(max(0,total['km']-covered),1) if total['km'] is not None else None
     # An overnight charge belongs to the day it was first observed.
-    levels = [previous, *rows] if previous else rows
+    levels = [previous, *(rows if fill_rows is None else fill_rows)] if previous else (rows if fill_rows is None else fill_rows)
     fills = replenishments(levels,'soc_pct','charge') + replenishments(levels,'fuel_pct','fuel')
     return dict(total=total, count=len(rows), broken=broken, trips=trips[::-1],
                 first=observed[0]['time'] if observed else None, last=observed[-1]['time'] if observed else None,
@@ -276,7 +276,8 @@ def stationary_energy_sessions(rows, boundaries=()):
             session_id = metadata.get('session_id')
             energy_session_id = metadata.get('energy_session_id')
             counters = trip_counters(json.loads(row['raw']))
-        except (TypeError, ValueError):
+            battery_temp = bounds(json.loads(row['metrics']).get('battery_temp_c'), -50, 100)
+        except (TypeError, ValueError, KeyError):
             continue
         if not isinstance(session_id, str) or (energy_session_id is not None and not isinstance(energy_session_id, str)) or 'energy' not in counters:
             continue
@@ -287,6 +288,7 @@ def stationary_energy_sessions(rows, boundaries=()):
             time=row['captured'],
             sample_id=row['sample_id'],
             counters=counters,
+            battery_temp_c=battery_temp,
         ))
     points.sort(key=lambda point: (point['time'], point['sample_id']))
     boundaries = sorted(boundary for boundary in boundaries if number(boundary))
@@ -326,6 +328,7 @@ def stationary_energy_sessions(rows, boundaries=()):
         energy = usage.get('energy_delta')
         if energy is None:
             continue
+        temperatures = [point['battery_temp_c'] for point in session_points if number(point['battery_temp_c'])]
         sessions.append(dict(
             session_id=session_points[0]['session_id'],
             energy_session_id=session_points[0]['energy_session_id'],
@@ -336,6 +339,8 @@ def stationary_energy_sessions(rows, boundaries=()):
             drive_kwh=usage.get('drive_kwh'),
             aux_kwh=usage.get('aux_kwh'),
             energy_kwh=energy,
+            battery_temp_start_c=temperatures[0] if temperatures else None,
+            battery_temp_end_c=temperatures[-1] if temperatures else None,
             ending='last_observed',
         ))
     return sorted(sessions, key=lambda session: session['end'], reverse=True)
@@ -373,15 +378,22 @@ def report(query, device, day, period, zone=timezone.utc):
                                        AND m.sample_id=s.sample_id AND m.kind='energy')
                      ORDER BY s.captured,s.id""",args)
     rows = [dict(json.loads(r['metrics']),time=r['captured'],sample_id=r['sample_id']) for r in samples]
+    energy_samples = query("""SELECT s.sample_id,s.captured,s.metrics FROM samples s
+                            JOIN messages m ON m.device=s.device AND m.sample_id=s.sample_id
+                            WHERE s.device=? AND s.captured>=? AND s.captured<? AND m.kind='energy'
+                            ORDER BY s.captured,s.id""",args)
+    energy_fill_rows = [dict(json.loads(r['metrics']),time=r['captured'],sample_id=r['sample_id'])
+                        for r in energy_samples]
+    fill_rows = sorted([*rows,*energy_fill_rows],key=lambda row:(row['time'],row['sample_id']))
+    temperatures = [(row['time'],row.get('battery_temp_c')) for row in fill_rows
+                    if number(row.get('battery_temp_c'))]
     events = query("SELECT kind,sample_id,observed FROM messages WHERE device=? AND observed>=? AND observed<? AND kind IN ('parked','vehicle_off') ORDER BY observed",args)
     prior = query("""SELECT s.sample_id,s.captured,s.metrics FROM samples s
                    WHERE s.device=? AND s.captured<?
-                     AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.device=s.device
-                                     AND m.sample_id=s.sample_id AND m.kind='energy')
-                   ORDER BY s.captured DESC,s.id DESC LIMIT 1""",(device,start)) if rows else []
+                   ORDER BY s.captured DESC,s.id DESC LIMIT 1""",(device,start)) if fill_rows else []
     previous = dict(json.loads(prior[0]['metrics']),time=prior[0]['captured'],sample_id=prior[0]['sample_id']) if prior else None
     data = summarize(rows,{e['sample_id'] for e in events if e['kind']=='parked'},
-                     [e['observed'] for e in events if e['kind']=='vehicle_off'], previous)
+                     [e['observed'] for e in events if e['kind']=='vehicle_off'], previous, fill_rows)
     route_rows = query("""SELECT metadata FROM messages
                          WHERE device=? AND kind='route' AND observed>=? AND observed<?
                          ORDER BY observed,id LIMIT 3000""", args)
@@ -404,6 +416,24 @@ def report(query, device, day, period, zone=timezone.utc):
         times = [value for value in (data['first'], data['last']) if value is not None]
         times.extend(value for trip in gps_trips for value in (trip['start'], trip['end']))
         data['first'], data['last'] = min(times), max(times)
+    trip_temperatures = [(row['time'],row.get('battery_temp_c')) for row in rows
+                         if number(row.get('battery_temp_c'))]
+    trip_temperature_values = []
+    for trip in data['trips']:
+        trip_points = [(time,value) for time,value in trip_temperatures if trip['start'] <= time <= trip['end']]
+        trip_values = [value for _,value in trip_points]
+        if trip_values:
+            trip['battery_temp_avg_c'] = round(sum(trip_values)/len(trip_values),1)
+            trip_temperature_values.extend(trip_values)
+    if trip_temperature_values:
+        data['battery_temp_avg_c'] = round(sum(trip_temperature_values)/len(trip_temperature_values),1)
+    for fill in data['fills']:
+        fill_points = [{'time':time,'value':value} for time,value in temperatures
+                       if fill['start'] <= time <= fill['end']]
+        if fill['kind'] == 'charge':
+            fill['battery_temp_points'] = fill_points
+            fill['battery_temp_start_c'] = fill_points[0]['value'] if fill_points else None
+            fill['battery_temp_end_c'] = fill_points[-1]['value'] if fill_points else None
     # Look up only the two endpoint packets per trip.
     ordinary_trips = [trip for trip in data['trips'] if not trip.get('gps_only')]
     by_id = {t['last_id']:t for t in ordinary_trips}
@@ -421,7 +451,7 @@ def report(query, device, day, period, zone=timezone.utc):
                 by_id[sid].update(consumption(sample))
     for trip in ordinary_trips:
         trip.update(trip_usage(counters.get(trip['first_id'],{}),counters.get(trip['last_id'],{})))
-    stationary_energy_rows = query("""SELECT m.boot,m.metadata,s.sample_id,s.captured,s.raw
+    stationary_energy_rows = query("""SELECT m.boot,m.metadata,s.sample_id,s.captured,s.raw,s.metrics
                                     FROM messages m JOIN samples s ON s.device=m.device AND s.sample_id=m.sample_id
                                     WHERE m.device=? AND m.kind='energy' AND m.observed>=? AND m.observed<?
                                     ORDER BY s.captured,s.id""", args)

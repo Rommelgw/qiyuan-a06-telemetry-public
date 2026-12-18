@@ -163,13 +163,15 @@ def test_energy_sample_is_stored_without_replacing_latest_state(setup):
     boot=uid()
     energy.update(jti=uid(),boot_session_id=boot,session_id=uid(),event_seq=1,event_kind='energy',energy_session_id=uid(),observed_at=at(today,'08:00'))
     energy['sample']=dict(sample_id=uid(),captured_at=at(today,'08:00'),signals=[
-        {'key':'ID_ENERGY_VEHICLE_CNSE_STATUS','source':'property','area':0,'status':'ok','value':[100,0,50]+[None]*9+[600]+[0]*11}
+        {'key':'ID_ENERGY_VEHICLE_CNSE_STATUS','source':'property','area':0,'status':'ok','value':[100,0,50]+[None]*9+[600]+[0]*11},
+        {'key':'vehicle.drive.averageTemperature','source':'virtual','status':'ok','value':25.0},
     ])
     assert post(ingest,sign(energy)).status_code==204
     later=copy.deepcopy(energy)
     later.update(jti=uid(),boot_session_id=uid(),session_id=uid(),event_seq=1,observed_at=at(today,'08:01'))
     later['sample']=dict(sample_id=uid(),captured_at=at(today,'08:01'),signals=[
-        {'key':'ID_ENERGY_VEHICLE_CNSE_STATUS','source':'property','area':0,'status':'ok','value':[110,0,58]+[None]*9+[600]+[0]*11}
+        {'key':'ID_ENERGY_VEHICLE_CNSE_STATUS','source':'property','area':0,'status':'ok','value':[110,0,58]+[None]*9+[600]+[0]*11},
+        {'key':'vehicle.drive.averageTemperature','source':'virtual','status':'ok','value':27.0},
     ])
     assert post(ingest,sign(later)).status_code==204
     state=copy.deepcopy(previous)
@@ -184,15 +186,42 @@ def test_energy_sample_is_stored_without_replacing_latest_state(setup):
     assert report['count']==1
     session=report['stationary_energy_sessions'][0]
     assert session['drive_kwh']==1 and session['aux_kwh']==.8 and session['energy_kwh']==1.8
+    assert session['battery_temp_start_c']==25 and session['battery_temp_end_c']==27
     assert session['ending']=='last_observed'
     with connect(db,True) as c:
         assert c.execute("SELECT count(*) FROM messages WHERE kind='energy'").fetchone()[0]==2
         assert c.execute('SELECT count(*) FROM samples').fetchone()[0]==4
 
 
+def test_battery_temperature_charging_series(setup):
+    db,_,_,_,_,view=setup
+    base=datetime(2026,1,1,tzinfo=timezone.utc)
+    for i,(soc,temp) in enumerate([(40,25.0),(45,26.0),(50,27.0)]):
+        p=packet()
+        p['observed_at']=(base+timedelta(minutes=i*5)).isoformat()
+        p['sample']['captured_at']=p['observed_at']
+        p['event_kind']='energy'
+        p['energy_session_id']=uid()
+        p['sample']['signals']=[
+            {'key':'ID_DRIVE_TOTAL_MILE_VALUE','source':'property','area':0,'status':'ok','value':10000},
+            {'key':'ID_DRIVE_REEV_TOTAL_MILE_VALUE','source':'property','area':0,'status':'ok','value':[5000,5000]},
+            {'key':'soc.soc','source':'meter','topic':'0x8001','status':'ok','value':soc},
+            {'key':'vehicle.drive.averageTemperature','source':'virtual','status':'ok','value':temp},
+        ]
+        save(db,p)
+    report=view.get('/api/trips',params={'device':'test-car','day':'2026-01-01','period':'day','tz':'UTC'}).json()
+    charge=next(fill for fill in report['fills'] if fill['kind']=='charge')
+    assert charge['battery_temp_start_c']==25 and charge['battery_temp_end_c']==27
+    assert charge['battery_temp_points']==[
+        {'time':1767225600.0,'value':25.0},
+        {'time':1767225900.0,'value':26.0},
+        {'time':1767226200.0,'value':27.0},
+    ]
+
+
 def test_stationary_energy_bridges_only_continuous_service_restarts():
     from qiyuan.trips import stationary_energy_sessions
-    def row(time, boot, session, drive, aux, energy_session=None):
+    def row(time, boot, session, drive, aux, energy_session=None, battery_temp=None):
         metadata=dict(session_id=session)
         if energy_session is not None: metadata['energy_session_id']=energy_session
         return dict(
@@ -203,12 +232,14 @@ def test_stationary_energy_bridges_only_continuous_service_restarts():
             raw=json.dumps(dict(signals=[dict(
                 key='ID_ENERGY_VEHICLE_CNSE_STATUS', source='property', area=0,
                 status='ok', value=[drive,0,aux]+[0]*21)])),
+            metrics=json.dumps({'battery_temp_c':battery_temp}),
         )
-    first = row(0, uid(), uid(), 100, 50)
-    restart = row(60, uid(), uid(), 110, 58)
+    first = row(0, uid(), uid(), 100, 50, battery_temp=25.0)
+    restart = row(60, uid(), uid(), 110, 58, battery_temp=27.0)
     sessions = stationary_energy_sessions([first, restart])
     assert len(sessions)==1
     assert sessions[0]['samples']==2 and sessions[0]['energy_kwh']==1.8
+    assert sessions[0]['battery_temp_start_c']==25 and sessions[0]['battery_temp_end_c']==27
 
     assert not stationary_energy_sessions([first, restart], [60])
     assert not stationary_energy_sessions([first, row(181, uid(), uid(), 110, 58)])
@@ -273,10 +304,12 @@ def test_backup_restore(setup,tmp_path):
 
 def test_decode_guards():
     def sig(k,v,source='property',**kw):return dict(key=k,value=v,source=source,status='ok',area=0,**kw)
-    sample={'signals':[sig('ID_DRIVE_TOTAL_MILE_VALUE',26000),sig('ID_DRIVE_REEV_TOTAL_MILE_VALUE',[8000,18000]),sig('soc.soc',255,'meter',topic='0x8001'),sig('fuel_left_percent',72,'meter',topic='other')]}
+    sample={'signals':[sig('ID_DRIVE_TOTAL_MILE_VALUE',26000),sig('ID_DRIVE_REEV_TOTAL_MILE_VALUE',[8000,18000]),sig('soc.soc',255,'meter',topic='0x8001'),sig('fuel_left_percent',72,'meter',topic='other'),sig('vehicle.drive.averageTemperature',31.5,'virtual')]}
     m=metrics(sample);assert m['odometer_km']==2600 and m['ev_lifetime_km']==1800 and m['ice_lifetime_km']==800
     assert m['soc_pct'] is None and m['fuel_pct'] is None and m['charging_state'] is None
+    assert m['battery_temp_c']==31.5
     sample['signals'][1]['value']=[0,0];assert metrics(sample)['ev_lifetime_km'] is None
+    sample['signals'][-1]['value']=255;assert metrics(sample)['battery_temp_c'] is None
 
 def test_revocation(setup):
     db,kp,key,sign,ingest,view=setup;keys=json.loads(kp.read_text());keys['known']['revoked']=True;kp.write_text(json.dumps(keys))
@@ -575,6 +608,7 @@ def test_trips_private_calendar_and_consumption(setup):
             ('ID_DRIVE_TOTAL_MILE_VALUE',10000+i*11),('ID_DRIVE_REEV_TOTAL_MILE_VALUE',[4000+i,6000+i*10]),
             ('ID_ENERGY_VEHICLE_FUEL_STATUS',[100+i,0,0]+[0]*9+[41]+[0]*15),
             ('ID_ENERGY_VEHICLE_CNSE_STATUS',[2010-i,0,200+2*i]+[0]*9+[563]+[0]*11)]]
+        s['signals'].append(dict(key='vehicle.drive.averageTemperature',source='virtual',status='ok',value=20+i))
         save(db,p)
     params=dict(device='test-car',period='day',day=day.isoformat())
     assert ingest.get('/api/trips',params=params).status_code==404
@@ -584,6 +618,8 @@ def test_trips_private_calendar_and_consumption(setup):
     assert len(d['trips'])==1 and d['trips'][0]['liters']==4.1 and d['trips'][0]['kwh']==6.3
     assert d['trips'][0]['fuel_delta']==.1 and d['trips'][0]['energy_delta']==.1
     assert d['trips'][0]['drive_kwh']==-.1 and d['trips'][0]['aux_kwh']==.2
+    assert d['trips'][0]['battery_temp_avg_c']==21.5
+    assert d['battery_temp_avg_c']==21.5
     assert view.get('/api/trips',params={**params,'device':'other'}).json()['count']==0
     assert view.get('/api/trips',params={**params,'tz':'Europe/Moscow'}).status_code==200
     assert view.get('/api/trips',params={**params,'tz':'not/a-real-timezone'}).status_code==400

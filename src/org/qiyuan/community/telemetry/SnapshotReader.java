@@ -75,7 +75,7 @@ final class SnapshotReader {
                 if(car!=null&&car.isConnected())manager=(CarPropertyManager)car.getCarManager(Car.PROPERTY_SERVICE);
             }catch(Exception e){issues.put("Свойства автомобиля: "+reason(e));}
             long readsEnd=began+12000;
-            int readCount=0,planned=0,omitted=automatic?VirtualVehicleReader.KEYS.length:0;
+            int readCount=0,planned=0,omitted=automatic?Math.max(0,VirtualVehicleReader.KEYS.length-1):0;
             for(int i=0;i<catalog.length();i++)if(!automatic||!catalog.getJSONObject(i).optBoolean("manual_only"))planned++;
             int processed=0;
             for(int i=0;i<catalog.length();i++){
@@ -142,8 +142,12 @@ final class SnapshotReader {
                     break;
                 }
             }
-            if(!automatic&&!cancelled.get()){
-                JSONArray extra=VirtualVehicleReader.read(context,cancelled,Math.min(3500,Math.max(0,17500-(SystemClock.elapsedRealtime()-began))));
+            if(!cancelled.get()){
+                long budget=automatic?Math.min(3000,Math.max(0,readsEnd-SystemClock.elapsedRealtime())):
+                    Math.min(3500,Math.max(0,17500-(SystemClock.elapsedRealtime()-began)));
+                JSONArray extra=automatic
+                    ?VirtualVehicleReader.read(context,cancelled,budget,"vehicle.drive.averageTemperature")
+                    :VirtualVehicleReader.read(context,cancelled,budget);
                 for(int n=0;n<extra.length();n++)signals.put(extra.get(n));
             }
             report.put("property_reads",readCount).put("properties_planned",planned).put("manual_only_omitted",omitted);
@@ -216,6 +220,11 @@ final class SnapshotReader {
                 String source=s.optString("source");
                 if("meter".equals(source)){
                     if(!UploadFields.meter(s.optString("topic"),s.optString("key"),v)){
+                        signals.remove(i);
+                        ignored++;
+                    }
+                }else if("virtual".equals(source)){
+                    if(!UploadFields.virtual(s.optString("key"),v)){
                         signals.remove(i);
                         ignored++;
                     }
