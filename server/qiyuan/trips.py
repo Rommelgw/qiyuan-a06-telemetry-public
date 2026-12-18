@@ -274,14 +274,16 @@ def stationary_energy_sessions(rows, boundaries=()):
         try:
             metadata = json.loads(row['metadata'])
             session_id = metadata.get('session_id')
+            energy_session_id = metadata.get('energy_session_id')
             counters = trip_counters(json.loads(row['raw']))
         except (TypeError, ValueError):
             continue
-        if not isinstance(session_id, str) or 'energy' not in counters:
+        if not isinstance(session_id, str) or (energy_session_id is not None and not isinstance(energy_session_id, str)) or 'energy' not in counters:
             continue
         points.append(dict(
             identity=(row['boot'], session_id),
             session_id=session_id,
+            energy_session_id=energy_session_id,
             time=row['captured'],
             sample_id=row['sample_id'],
             counters=counters,
@@ -294,13 +296,25 @@ def stationary_energy_sessions(rows, boundaries=()):
             grouped.append([point])
             continue
         previous = grouped[-1][-1]
-        same_session = previous['identity'] == point['identity']
+        crossed_boundary = bisect_right(boundaries, previous['time']) != bisect_right(boundaries, point['time'])
+        explicit_session = previous['energy_session_id'] is not None or point['energy_session_id'] is not None
+        same_energy_session = (
+            not crossed_boundary
+            and previous['energy_session_id'] is not None
+            and previous['energy_session_id'] == point['energy_session_id']
+        )
+        same_legacy_session = (
+            not explicit_session
+            and not crossed_boundary
+            and previous['identity'] == point['identity']
+        )
         restart_continues = (
-            point['time'] - previous['time'] <= ENERGY_RESTART_GAP
-            and bisect_right(boundaries, previous['time']) == bisect_right(boundaries, point['time'])
+            not explicit_session
+            and point['time'] - previous['time'] <= ENERGY_RESTART_GAP
+            and not crossed_boundary
             and trip_usage(previous['counters'], point['counters']).get('energy_delta') is not None
         )
-        if same_session or restart_continues:
+        if same_energy_session or same_legacy_session or restart_continues:
             grouped[-1].append(point)
         else:
             grouped.append([point])
@@ -314,6 +328,7 @@ def stationary_energy_sessions(rows, boundaries=()):
             continue
         sessions.append(dict(
             session_id=session_points[0]['session_id'],
+            energy_session_id=session_points[0]['energy_session_id'],
             start=session_points[0]['time'],
             end=session_points[-1]['time'],
             samples=len(session_points),

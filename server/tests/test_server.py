@@ -161,7 +161,7 @@ def test_energy_sample_is_stored_without_replacing_latest_state(setup):
     assert post(ingest,sign(previous)).status_code==204
     energy=copy.deepcopy(previous)
     boot=uid()
-    energy.update(jti=uid(),boot_session_id=boot,session_id=uid(),event_seq=1,event_kind='energy',observed_at=at(today,'08:00'))
+    energy.update(jti=uid(),boot_session_id=boot,session_id=uid(),event_seq=1,event_kind='energy',energy_session_id=uid(),observed_at=at(today,'08:00'))
     energy['sample']=dict(sample_id=uid(),captured_at=at(today,'08:00'),signals=[
         {'key':'ID_ENERGY_VEHICLE_CNSE_STATUS','source':'property','area':0,'status':'ok','value':[100,0,50]+[None]*9+[600]+[0]*11}
     ])
@@ -192,10 +192,12 @@ def test_energy_sample_is_stored_without_replacing_latest_state(setup):
 
 def test_stationary_energy_bridges_only_continuous_service_restarts():
     from qiyuan.trips import stationary_energy_sessions
-    def row(time, boot, session, drive, aux):
+    def row(time, boot, session, drive, aux, energy_session=None):
+        metadata=dict(session_id=session)
+        if energy_session is not None: metadata['energy_session_id']=energy_session
         return dict(
             boot=boot,
-            metadata=json.dumps(dict(session_id=session)),
+            metadata=json.dumps(metadata),
             sample_id=uid(),
             captured=time,
             raw=json.dumps(dict(signals=[dict(
@@ -211,6 +213,20 @@ def test_stationary_energy_bridges_only_continuous_service_restarts():
     assert not stationary_energy_sessions([first, restart], [60])
     assert not stationary_energy_sessions([first, row(181, uid(), uid(), 110, 58)])
     assert not stationary_energy_sessions([first, row(60, uid(), uid(), 0, 58)])
+
+    energy_session = uid()
+    explicit_first = row(0, uid(), uid(), 100, 50, energy_session)
+    explicit_second = row(60, uid(), uid(), 110, 58, energy_session)
+    explicit_sessions = stationary_energy_sessions([explicit_first, explicit_second])
+    assert len(explicit_sessions)==1
+    assert explicit_sessions[0]['energy_session_id']==energy_session
+    assert explicit_sessions[0]['energy_kwh']==1.8
+
+    different = [explicit_first, row(60, uid(), uid(), 110, 58, uid())]
+    assert not stationary_energy_sessions(different)
+
+    legacy_same_session = [row(0, 'boot', 'drive', 100, 50), row(60, 'boot', 'drive', 110, 58)]
+    assert not stationary_energy_sessions(legacy_same_session, [60])
 
 
 def test_order_and_concurrent_replay(setup):

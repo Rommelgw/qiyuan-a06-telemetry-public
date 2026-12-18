@@ -42,14 +42,17 @@ public final class EnergySchedulingCheck {
     final ParkPolicy parking=new ParkPolicy();
     final Object uploader=new Object();
     final List<String> sent=new ArrayList<>();
+    static final class Diagnostics {void acknowledgeCrashReports(JSONObject report){}}
+    final Diagnostics diagnostics=new Diagnostics();
     boolean automatic=true,parked=true,startupSent,energyBaselinePending;
     boolean busy,cycleEnergy,cyclePark,cycleAutomatic=true;
     long lastEnergyCapture=10000,cycleStarted=20000,lastCaptureEnd=20000;
     int interval=2;
-    String message,nextEvent="resume";
+    String message,nextEvent="resume",energySessionId="energy-1",cycleEnergySessionId;
     JSONObject snapshot,lastAutomaticSnapshot,startupReport;
-    void sendEvent(String kind,int deadline){sent.add(kind);}
-    void sendEvent(String kind,int deadline,JSONObject result){sent.add(kind);}
+    boolean sendEvent(String kind,int deadline){sent.add(kind);return true;}
+    boolean sendEvent(String kind,int deadline,JSONObject result){sent.add(kind);return true;}
+    boolean sendEvent(String kind,int deadline,JSONObject result,String energyId){sent.add(kind);return true;}
     void publish(){}
     static void check(boolean value,String why){if(!value)throw new AssertionError(why);}
     void expectEnergy(long time){check(Objects.equals(main.due.get(energyTick),time),"energy timer: "+main.due);}
@@ -77,17 +80,27 @@ public final class EnergySchedulingCheck {
 
         s.main.removeCallbacks(s.energyTick);
         s.cycleEnergy=true;
+        s.cycleEnergySessionId="energy-1";
         SystemClock.now=81000;
         s.complete(new JSONObject());
         s.expectEnergy(141000);
         check(s.sent.contains("energy"),"energy sample delivered");
 
+        int sentBeforeCancelled=s.sent.size();
         s.main.removeCallbacks(s.energyTick);
+        s.cycleEnergy=true;
+        s.cycleEnergySessionId="stale";
+        s.energySessionId=null;
+        s.complete(new JSONObject());
+        check(s.sent.size()==sentBeforeCancelled,"probe completed after gear change must be discarded");
+
         s.cycleEnergy=false;
         s.parked=false;
         s.complete(new JSONObject());
         check(!s.main.due.containsKey(s.energyTick),"no energy timer while driving");
 
+        s.parked=true;
+        s.energySessionId="energy-2";
         s.startupSent=false;
         s.energyBaselinePending=true;
         s.schedule();

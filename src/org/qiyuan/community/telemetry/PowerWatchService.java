@@ -50,7 +50,7 @@ public final class PowerWatchService extends Service {
                     // Stock DriveModel observes ID_DRIVE_GEAR_VALUE: [gear, validity], P=1, valid=0.
                     // Independent optional read-only subscription; failure does not stop ignition observation.
                     try{if(!m.registerCallback(callback,1082135296,CarPropertyManager.SENSOR_RATE_ONCHANGE))send(GEAR_UNKNOWN,0);
-                        else {CarPropertyValue<?> gear=m.getProperty(1082135296,0);if(gear==null)send(GEAR_UNKNOWN,0);else callback.onChangeEvent(gear);}
+                        else readGear();
                     }catch(Exception|LinkageError e){send(GEAR_UNKNOWN,0);}
                 }catch(Exception|LinkageError e){send(UNKNOWN,0);}
                 finally{main.post(()->main.removeCallbacks(timeout));}
@@ -59,8 +59,9 @@ public final class PowerWatchService extends Service {
     }
     private void refresh(){
         if(refreshing||closed||manager==null)return;refreshing=true;main.postDelayed(timeout,5000);
-        worker.execute(()->{try{read();}finally{main.post(()->{refreshing=false;main.removeCallbacks(timeout);});}});
+        worker.execute(()->{try{read();readGear();}finally{main.post(()->{refreshing=false;main.removeCallbacks(timeout);});}});
     }
+    private void readGear(){try{CarPropertyManager m=manager;if(m==null||closed)return;CarPropertyValue<?> value=m.getProperty(1082135296,0);if(value==null)send(GEAR_UNKNOWN,0);else callback.onChangeEvent(value);}catch(Exception|LinkageError e){send(GEAR_UNKNOWN,0);}}
     private void read(){try{CarPropertyManager m=manager;if(m==null||closed)return;CarPropertyValue<?> value=m.getProperty(289408009,0);callback.onChangeEvent(value);}catch(Exception|LinkageError e){send(UNKNOWN,0);}}
     private void send(int what,int state){main.post(()->{if(!closed&&client!=null)try{Message m=Message.obtain(null,what,state,0);Bundle b=new Bundle();b.putInt("ticket",ticket);m.setData(b);client.send(m);}catch(RemoteException ignored){}});}
     private void close(){

@@ -42,11 +42,13 @@ public final class TelemetryFailureRecoveryCheck {
         void invalidate(){invalidated=true; allowed=false;}
     }
     final Ignition ignition=new Ignition();
+    static final class Diagnostics {void acknowledgeCrashReports(JSONObject report){}}
+    final Diagnostics diagnostics=new Diagnostics();
     boolean automatic=true, cycleAutomatic, cycleEnergy, startupSent;
     boolean energyBaselinePending, awake=true, pauseCalled, cancelCalled, published;
     int scheduleCalls, energyScheduleCalls;
     long lastEnergyCapture;
-    String message, nextEvent="resume";
+    String message, nextEvent="resume",cycleEnergySessionId;
     JSONObject startupReport;
     boolean awake(){return awake;}
     void cancelRead(){cancelCalled=true; cycleEnergy=false;}
@@ -54,7 +56,7 @@ public final class TelemetryFailureRecoveryCheck {
     void scheduleEnergy(){energyScheduleCalls++;}
     void schedule(){scheduleCalls++;}
     void publish(){published=true;}
-    void sendEvent(String kind,int deadline,Object sample){}
+    boolean sendEvent(String kind,int deadline,Object sample){return true;}
     static void check(boolean value,String reason){if(!value)throw new AssertionError(reason);}
 
     public static void main(String[] args){

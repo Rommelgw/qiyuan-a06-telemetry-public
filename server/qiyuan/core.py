@@ -78,6 +78,9 @@ def validate(p):
     for key in ('jti','boot_session_id','session_id'): identifier(p.get(key))
     if type(p.get('event_seq')) is not int or not 0<p['event_seq']<2**53: raise Invalid('sequence')
     if p.get('event_kind') not in ('vehicle_on','vehicle_off','periodic','resume','parked','route','energy'): raise Invalid('event')
+    if 'energy_session_id' in p:
+        if p['event_kind']!='energy': raise Invalid('energy session event')
+        identifier(p['energy_session_id'])
     if p.get('interval_seconds') not in (60,120,180,240,300): raise Invalid('interval')
     if type(p.get('ignition')) is not int: raise Invalid('ignition')
     if p['event_kind']=='vehicle_off' and p['ignition'] not in (1,2,3): raise Invalid('off')

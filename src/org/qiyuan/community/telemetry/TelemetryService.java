@@ -15,7 +15,7 @@ public final class TelemetryService extends Service {
     private final LocalBinder binder=new LocalBinder();private Observer observer;
     private TelemetryUploader uploader;private final String bootSession=java.util.UUID.randomUUID().toString();private String driveSession=java.util.UUID.randomUUID().toString(),nextEvent="resume";private long eventSequence;private int powerState=-1;private boolean seenPower,powered;
     private LocationSampler location;private RouteTracker routeTracker;private final RouteBatch<JSONObject> routePoints=new RouteBatch<>();private boolean routeFirstPointPersisted;private int routeIgnition=4;private Messenger capture;private boolean captureBound,busy,automatic,locationEnabled;
-    private boolean cycleEnergy,parked,energyBaselinePending;private long lastEnergyCapture;
+    private boolean cycleEnergy,parked,energyBaselinePending;private long lastEnergyCapture;private String energySessionId,cycleEnergySessionId;
     private final Runnable routeFlush=this::flushRoutePoints;
     private final Runnable energyTick=this::beginEnergy;
     private int interval=PollPolicy.DEFAULT_MINUTES,request;private long cycleStarted,lastCaptureEnd;private JSONObject snapshot, lastAutomaticSnapshot;
@@ -32,17 +32,20 @@ public final class TelemetryService extends Service {
         public void handleMessage(Message msg){
             if(!armed||!watchBound||msg.getData().getInt("ticket",-1)!=watchTicket)return;
             if(msg.what==PowerWatchService.GEAR){
-                if(!powered||!ignition.allows()||!awake()){parking.reset();parked=false;main.removeCallbacks(energyTick);return;}
+                if(!powered||!ignition.allows()||!awake()){parking.reset();parked=false;closeEnergySession();return;}
                 parked=msg.arg1==4;
-                if(parked)scheduleEnergy();else main.removeCallbacks(energyTick);
+                if(parked){
+                    if(energySessionId==null){energySessionId=java.util.UUID.randomUUID().toString();energyBaselinePending=true;lastEnergyCapture=0;}
+                    scheduleEnergy();
+                }else closeEnergySession();
                 boolean enteredPark=parking.update(msg.arg1);
                 if(enteredPark&&automatic){finishRouteAtPark();schedule();}return;
             }
-            if(msg.what==PowerWatchService.GEAR_UNKNOWN){parking.reset();parked=false;main.removeCallbacks(energyTick);return;}
+            if(msg.what==PowerWatchService.GEAR_UNKNOWN){parking.reset();parked=false;closeEnergySession();return;}
             if(msg.what==PowerWatchService.STATE){
                 int value=msg.arg1;boolean wasPowered=powered;powerState=value;ignition.update(value);
                 if(PollPolicy.ignitionOn(value)){
-                    if(!powered){resetStartup();snapshot=null;lastAutomaticSnapshot=null;nextEvent=seenPower?"vehicle_on":"resume";driveSession=java.util.UUID.randomUUID().toString();energyBaselinePending=true;lastEnergyCapture=0;parked=false;}powered=true;seenPower=true;startup.on(SystemClock.elapsedRealtime());if(startupWindow==0)startupWindow=Math.max(System.currentTimeMillis()-SystemClock.elapsedRealtime(),System.currentTimeMillis()-120000);
+                    if(!powered){resetStartup();snapshot=null;lastAutomaticSnapshot=null;nextEvent=seenPower?"vehicle_on":"resume";driveSession=java.util.UUID.randomUUID().toString();energyBaselinePending=true;lastEnergyCapture=0;parked=false;energySessionId=null;}powered=true;seenPower=true;startup.on(SystemClock.elapsedRealtime());if(startupWindow==0)startupWindow=Math.max(System.currentTimeMillis()-SystemClock.elapsedRealtime(),System.currentTimeMillis()-120000);
                     if(ignition.allows()&&awake())activate();
                 }else{
                     boolean off=value==1||value==2||value==3;
@@ -146,18 +149,19 @@ public final class TelemetryService extends Service {
     private void pauseCollection(String why){pauseCollection(why,false);}
     private void pauseCollection(String why,boolean terminalRoutePoint){
         stopRouteTracking(true,terminalRoutePoint);
-        parking.reset();parked=false;automatic=false;main.removeCallbacks(tick);main.removeCallbacks(energyTick);cancelDiagnostics();if(!startupSent)startupReport=null;cancelRead();message=why;
+        parking.reset();parked=false;closeEnergySession();automatic=false;main.removeCallbacks(tick);main.removeCallbacks(energyTick);cancelDiagnostics();if(!startupSent)startupReport=null;cancelRead();message=why;
         if(armed)try{promote();}catch(RuntimeException ignored){}
         publish();
     }
+    private void closeEnergySession(){energySessionId=null;main.removeCallbacks(energyTick);}
     private void scheduleEnergy(){
         main.removeCallbacks(energyTick);
-        if(!automatic||uploader==null)return;
+        if(!automatic||uploader==null||!parked||energySessionId==null)return;
         long delay=PollPolicy.energyDelay(energyBaselinePending,parked,lastEnergyCapture,SystemClock.elapsedRealtime());
         if(delay>=0)main.postDelayed(energyTick,delay);
     }
     private void beginEnergy(){
-        if(!automatic||!ignition.allows()||!awake()||(!energyBaselinePending&&!parked))return;
+        if(!automatic||!ignition.allows()||!awake()||!parked||energySessionId==null)return;
         if(busy){main.postDelayed(energyTick,1000);return;}
         begin(true,true);
     }
@@ -280,7 +284,7 @@ public final class TelemetryService extends Service {
         if(!awake()){pauseCollection("Система спит · сбор приостановлен");return;}
         // Avoid rebinding to the :capture instance during its final 250-ms shutdown.
         if(SystemClock.elapsedRealtime()-lastCaptureEnd<750){message="Читатель завершает предыдущий запрос";if(automatic){if(energy)main.postDelayed(energyTick,1000);else{main.removeCallbacks(tick);main.postDelayed(tick,1000);}}publish();return;}
-        main.removeCallbacks(tick);main.removeCallbacks(energyTick);busy=true;cycleAutomatic=auto;cycleEnergy=energy;cyclePark=!energy&&auto&&startupSent&&parking.consume();
+        main.removeCallbacks(tick);main.removeCallbacks(energyTick);busy=true;cycleAutomatic=auto;cycleEnergy=energy;cycleEnergySessionId=energy?energySessionId:null;cyclePark=!energy&&auto&&startupSent&&parking.pending()&&parking.consume();
         long now=SystemClock.elapsedRealtime();
         // An extra parked capture preserves the regular cadence; a due one satisfies both triggers.
         if(!energy&&(!cyclePark||PollPolicy.delay(interval,cycleStarted,now)<=1000))cycleStarted=now;
@@ -293,9 +297,14 @@ public final class TelemetryService extends Service {
         try{result.put("sample_id",java.util.UUID.randomUUID().toString());}catch(Exception ignored){}
         boolean energy=cycleEnergy;busy=false;message=energy?"Энергия прогрева сохранена":"Последний снимок получен";
         if(energy){
+            if(!parked||cycleEnergySessionId==null||!cycleEnergySessionId.equals(energySessionId)){
+                cycleEnergySessionId=null;
+                message="Энергетический замер отменён после смены передачи";
+                if(automatic)scheduleEnergy();publish();return;
+            }
             lastEnergyCapture=SystemClock.elapsedRealtime();energyBaselinePending=false;
-            if(automatic)sendEvent("energy",10000,result);
-            scheduleEnergy();if(automatic)schedule();publish();return;
+            if(automatic)sendEvent("energy",10000,result,cycleEnergySessionId);
+            cycleEnergySessionId=null;scheduleEnergy();if(automatic)schedule();publish();return;
         }
         snapshot=result;
         if(cyclePark&&SystemClock.elapsedRealtime()-cycleStarted>=interval*60000L)cycleStarted=SystemClock.elapsedRealtime();
@@ -303,9 +312,10 @@ public final class TelemetryService extends Service {
         if(automatic)schedule();publish();
     }
     private void sendEvent(String kind,int deadline){sendEvent(kind,deadline,lastAutomaticSnapshot);}
-    private boolean sendEvent(String kind,int deadline,JSONObject sample){
+    private boolean sendEvent(String kind,int deadline,JSONObject sample){return sendEvent(kind,deadline,sample,null);}
+    private boolean sendEvent(String kind,int deadline,JSONObject sample,String energyId){
         if(uploader==null)return false;
-        try{JSONObject event=new JSONObject().put("schema_version",1).put("app_version",AppVersion.read(this)).put("boot_session_id",bootSession).put("session_id",driveSession).put("event_seq",++eventSequence).put("event_kind",kind).put("observed_at",java.time.Instant.now().toString()).put("observed_elapsed_ms",SystemClock.elapsedRealtime()).put("ignition",powerState).put("interval_seconds",interval*60).put("sample",sample==null?JSONObject.NULL:new JSONObject(sample.toString()));if(!startupSent&&!"vehicle_off".equals(kind)&&startupReport!=null)event.put("startup_diagnostics",new JSONObject(startupReport.toString()));return uploader.send(event,deadline);}catch(Exception ignored){return false;}
+        try{JSONObject event=new JSONObject().put("schema_version",1).put("app_version",AppVersion.read(this)).put("boot_session_id",bootSession).put("session_id",driveSession).put("event_seq",++eventSequence).put("event_kind",kind).put("observed_at",java.time.Instant.now().toString()).put("observed_elapsed_ms",SystemClock.elapsedRealtime()).put("ignition",powerState).put("interval_seconds",interval*60).put("sample",sample==null?JSONObject.NULL:new JSONObject(sample.toString()));if("energy".equals(kind)&&energyId!=null)event.put("energy_session_id",energyId);if(!startupSent&&!"vehicle_off".equals(kind)&&!"energy".equals(kind)&&startupReport!=null)event.put("startup_diagnostics",new JSONObject(startupReport.toString()));return uploader.send(event,deadline);}catch(Exception ignored){return false;}
     }
     void configureUpload(String address,boolean enabled)throws Exception{uploader.configure(address,enabled);if(enabled)startRouteTracking();else{stopRouteTracking(false);discardRoutePoints();}scheduleEnergy();if(automatic)schedule();}
     void uploadNow(){uploader.sendNow();}
@@ -319,7 +329,7 @@ public final class TelemetryService extends Service {
 
     private void fail(String reason){boolean wasAutomatic=automatic,automaticRead=cycleAutomatic,wasEnergy=cycleEnergy,sendFailure=false;
         if(wasEnergy){
-            cancelRead();energyBaselinePending=false;lastEnergyCapture=SystemClock.elapsedRealtime();message="Не удалось сохранить энергию прогрева";scheduleEnergy();if(automatic)schedule();publish();return;
+            cancelRead();cycleEnergySessionId=null;energyBaselinePending=false;lastEnergyCapture=SystemClock.elapsedRealtime();message="Не удалось сохранить энергию прогрева";scheduleEnergy();if(automatic)schedule();publish();return;
         }
         if(automaticRead&&automatic&&!startupSent&&startupReport!=null&&ignition.allows()&&awake()){
             try{startupReport.put("telemetry_read_status","failed");}catch(JSONException ignored){}
