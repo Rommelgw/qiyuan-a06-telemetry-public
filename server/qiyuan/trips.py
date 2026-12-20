@@ -1,5 +1,5 @@
 """Read-only trip reconstruction from observed counters; no GPS or graph downsampling."""
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from datetime import date, datetime, timedelta, timezone
 import json
 import math
@@ -569,6 +569,18 @@ def report(query, device, day, period, zone=timezone.utc, economy=False):
     boundaries = [row['observed'] for row in energy_boundaries]
     boundaries.extend(trip['start'] for trip in data['trips'])
     stationary_energy = stationary_energy_sessions(stationary_energy_rows, boundaries)
+    soc_points = [(row['time'], value) for row in fill_rows
+                  if (value := bounds(row.get('soc_pct'), 0, 100)) is not None]
+    soc_times = [point[0] for point in soc_points]
+    for session in stationary_energy:
+        first_soc = bisect_left(soc_times, session['start'])
+        after_last_soc = bisect_right(soc_times, session['end'])
+        if first_soc < after_last_soc:
+            start_time, start_soc = soc_points[first_soc]
+            session.update(soc_start_pct=start_soc, soc_start_time=start_time)
+            if soc_points[after_last_soc - 1][0] > start_time:
+                end_time, end_soc = soc_points[after_last_soc - 1]
+                session.update(soc_end_pct=end_soc, soc_end_time=end_time)
     return dict(data, **economy_data, stationary_energy_sessions=stationary_energy,
                 stationary_energy_kwh=round(sum(session['energy_kwh'] for session in stationary_energy), 1),
                 stationary_aux_kwh=round(sum(session['aux_kwh'] for session in stationary_energy

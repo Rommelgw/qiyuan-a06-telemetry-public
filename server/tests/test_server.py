@@ -219,6 +219,46 @@ def test_battery_temperature_charging_series(setup):
     ]
 
 
+def test_stationary_energy_soc_uses_only_observations_within_session(setup):
+    db,_,_,_,_,view=setup
+    base=datetime(2026,1,1,8,tzinfo=timezone.utc)
+    boot, identity, energy_id = uid(), uid(), uid()
+
+    def add(seconds, soc=None, energy=None):
+        p=packet()
+        at=base+timedelta(seconds=seconds)
+        p.update(observed_at=at.isoformat(),boot_session_id=boot,session_id=identity,event_seq=seconds+2)
+        p['sample']['captured_at']=at.isoformat()
+        if energy is not None:
+            p.update(event_kind='energy',energy_session_id=energy_id)
+            p['sample']['signals']=[dict(key='ID_ENERGY_VEHICLE_CNSE_STATUS',source='property',area=0,
+                                         status='ok',value=[energy,0,0]+[0]*21)]
+        else:
+            p['sample']['signals'][0]['value']=soc
+        save(db,p)
+
+    add(-1,80)
+    add(0,energy=100)
+    add(20,73)
+    add(40,72)
+    add(60,energy=110)
+    add(61,20)
+    params=dict(device='test-car',day='2026-01-01',period='day',tz='UTC')
+    session=view.get('/api/trips',params=params).json()['stationary_energy_sessions'][0]
+    assert session['soc_start_pct']==73 and session['soc_end_pct']==72
+    assert session['soc_start_time']==(base+timedelta(seconds=20)).timestamp()
+    assert session['soc_end_time']==(base+timedelta(seconds=40)).timestamp()
+
+    with connect(db) as c:
+        c.execute("DELETE FROM samples WHERE captured=?",((base+timedelta(seconds=40)).timestamp(),))
+    session=view.get('/api/trips',params=params).json()['stationary_energy_sessions'][0]
+    assert session['soc_start_pct']==73 and 'soc_end_pct' not in session
+    with connect(db) as c:
+        c.execute("DELETE FROM samples WHERE captured=?",((base+timedelta(seconds=20)).timestamp(),))
+    session=view.get('/api/trips',params=params).json()['stationary_energy_sessions'][0]
+    assert 'soc_start_pct' not in session and 'soc_end_pct' not in session
+
+
 def test_stationary_energy_bridges_only_continuous_service_restarts():
     from qiyuan.trips import stationary_energy_sessions
     def row(time, boot, session, drive, aux, energy_session=None, battery_temp=None):
