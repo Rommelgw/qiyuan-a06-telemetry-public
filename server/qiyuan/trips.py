@@ -578,20 +578,22 @@ def report(query, device, day, period, zone=timezone.utc, economy=False):
         if first_soc < after_last_soc:
             start_time, start_soc = soc_points[first_soc]
             session.update(soc_start_pct=start_soc, soc_start_time=start_time)
-            if soc_points[after_last_soc - 1][0] > start_time:
-                end_time, end_soc = soc_points[after_last_soc - 1]
-                session.update(soc_end_pct=end_soc, soc_end_time=end_time)
-        if 'soc_end_pct' not in session:
-            following_trips = [trip for trip in data['trips']
-                               if session['end'] <= trip['start'] <= session['end'] + PARK_PAUSE]
-            if following_trips:
-                trip = min(following_trips, key=lambda item: item['start'])
-                trip_soc = trip.get('soc')
-                level = bounds(trip_soc[0], 0, 100) if isinstance(trip_soc, list) and trip_soc else None
-                intervening = any(session['end'] < boundary <= trip['start'] for boundary in boundaries
-                                  if boundary != trip['start'])
-                if level is not None and not intervening:
-                    session.update(soc_end_pct=level, soc_end_time=trip['start'], soc_end_from_trip=True)
+
+        following_trips = [trip for trip in data['trips']
+                           if session['end'] <= trip['start'] <= session['end'] + PARK_PAUSE]
+        if following_trips:
+            trip = min(following_trips, key=lambda item: item['start'])
+            trip_soc = trip.get('soc')
+            level = bounds(trip_soc[0], 0, 100) if isinstance(trip_soc, list) and trip_soc else None
+            intervening = any(session['end'] < boundary <= trip['start'] for boundary in boundaries
+                              if boundary != trip['start'])
+            if level is not None and not intervening:
+                session.update(soc_end_pct=level, soc_end_time=trip['start'], soc_end_from_trip=True)
+                continue
+
+        if first_soc < after_last_soc and soc_points[after_last_soc - 1][0] > start_time:
+            end_time, end_soc = soc_points[after_last_soc - 1]
+            session.update(soc_end_pct=end_soc, soc_end_time=end_time)
     return dict(data, **economy_data, stationary_energy_sessions=stationary_energy,
                 stationary_energy_kwh=round(sum(session['energy_kwh'] for session in stationary_energy), 1),
                 stationary_aux_kwh=round(sum(session['aux_kwh'] for session in stationary_energy
