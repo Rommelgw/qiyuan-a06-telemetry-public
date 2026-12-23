@@ -243,6 +243,18 @@ def test_stationary_energy_soc_uses_only_observations_within_session(setup):
     add(40,72)
     add(60,energy=110)
     add(61,20)
+
+    for seconds, soc, odometer in ((80,69,1000),(100,68,1001)):
+        p=packet()
+        at=base+timedelta(seconds=seconds)
+        p.update(observed_at=at.isoformat(),boot_session_id=boot,session_id=identity,event_seq=seconds+2)
+        p['sample']['captured_at']=at.isoformat()
+        p['sample']['signals']=[
+            dict(key='ID_DRIVE_TOTAL_MILE_VALUE',source='property',area=0,status='ok',value=odometer*10),
+            dict(key='soc.soc',source='meter',topic='0x8001',status='ok',value=soc),
+        ]
+        save(db,p)
+
     params=dict(device='test-car',day='2026-01-01',period='day',tz='UTC')
     session=view.get('/api/trips',params=params).json()['stationary_energy_sessions'][0]
     assert session['soc_start_pct']==73 and session['soc_end_pct']==72
@@ -252,11 +264,13 @@ def test_stationary_energy_soc_uses_only_observations_within_session(setup):
     with connect(db) as c:
         c.execute("DELETE FROM samples WHERE captured=?",((base+timedelta(seconds=40)).timestamp(),))
     session=view.get('/api/trips',params=params).json()['stationary_energy_sessions'][0]
-    assert session['soc_start_pct']==73 and 'soc_end_pct' not in session
+    assert session['soc_start_pct']==73 and session['soc_end_pct']==69
+    assert session['soc_end_from_trip'] is True
+    assert session['soc_end_time']==(base+timedelta(seconds=80)).timestamp()
     with connect(db) as c:
         c.execute("DELETE FROM samples WHERE captured=?",((base+timedelta(seconds=20)).timestamp(),))
     session=view.get('/api/trips',params=params).json()['stationary_energy_sessions'][0]
-    assert 'soc_start_pct' not in session and 'soc_end_pct' not in session
+    assert 'soc_start_pct' not in session and session['soc_end_pct']==69
 
 
 def test_stationary_energy_bridges_only_continuous_service_restarts():
