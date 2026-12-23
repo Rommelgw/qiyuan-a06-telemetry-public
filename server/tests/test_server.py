@@ -255,6 +255,16 @@ def test_stationary_energy_soc_uses_only_observations_within_session(setup):
         ]
         save(db,p)
 
+    route=packet()
+    route.pop('sample')
+    route.update(event_kind='route', observed_at=(base+timedelta(seconds=160)).isoformat(), route_points=[
+        dict(captured_at=(base+timedelta(seconds=100)).isoformat(), latitude=55.7500, longitude=37.6100,
+             accuracy_m=5, speed_kmh=18),
+        dict(captured_at=(base+timedelta(seconds=160)).isoformat(), latitude=55.7510, longitude=37.6110,
+             accuracy_m=5, speed_kmh=24),
+    ])
+    save(db,route)
+
     params=dict(device='test-car',day='2026-01-01',period='day',tz='UTC')
     session=view.get('/api/trips',params=params).json()['stationary_energy_sessions'][0]
     assert session['soc_start_pct']==73 and session['soc_end_pct']==69

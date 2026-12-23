@@ -579,17 +579,18 @@ def report(query, device, day, period, zone=timezone.utc, economy=False):
             start_time, start_soc = soc_points[first_soc]
             session.update(soc_start_pct=start_soc, soc_start_time=start_time)
 
-        following_trips = [trip for trip in data['trips']
-                           if session['end'] <= trip['start']]
-        if following_trips:
-            trip = min(following_trips, key=lambda item: item['start'])
+        following_trips = []
+        for trip in data['trips']:
+            if session['end'] > trip['start']:
+                continue
             trip_soc = trip.get('soc')
             level = bounds(trip_soc[0], 0, 100) if isinstance(trip_soc, list) and trip_soc else None
-            intervening = any(session['end'] < boundary <= trip['start'] for boundary in boundaries
-                              if boundary != trip['start'])
-            if level is not None and not intervening:
-                session.update(soc_end_pct=level, soc_end_time=trip['start'], soc_end_from_trip=True)
-                continue
+            if level is not None:
+                following_trips.append((trip, level))
+        if following_trips:
+            trip, level = min(following_trips, key=lambda item: item[0]['start'])
+            session.update(soc_end_pct=level, soc_end_time=trip['start'], soc_end_from_trip=True)
+            continue
 
         if first_soc < after_last_soc and soc_points[after_last_soc - 1][0] > start_time:
             end_time, end_soc = soc_points[after_last_soc - 1]
