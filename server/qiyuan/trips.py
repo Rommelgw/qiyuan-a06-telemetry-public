@@ -580,7 +580,7 @@ def report(query, device, day, period, zone=timezone.utc, economy=False):
             session.update(soc_start_pct=start_soc, soc_start_time=start_time)
 
         following_trips = [trip for trip in data['trips']
-                           if session['end'] <= trip['start'] <= session['end'] + PARK_PAUSE]
+                           if session['end'] <= trip['start']]
         if following_trips:
             trip = min(following_trips, key=lambda item: item['start'])
             trip_soc = trip.get('soc')

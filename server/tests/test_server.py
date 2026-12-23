@@ -244,7 +244,7 @@ def test_stationary_energy_soc_uses_only_observations_within_session(setup):
     add(60,energy=110)
     add(61,20)
 
-    for seconds, soc, odometer in ((80,69,1000),(100,68,1001)):
+    for seconds, soc, odometer in ((700,69,1000),(720,68,1001)):
         p=packet()
         at=base+timedelta(seconds=seconds)
         p.update(observed_at=at.isoformat(),boot_session_id=boot,session_id=identity,event_seq=seconds+2)
@@ -260,14 +260,14 @@ def test_stationary_energy_soc_uses_only_observations_within_session(setup):
     assert session['soc_start_pct']==73 and session['soc_end_pct']==69
     assert session['soc_start_time']==(base+timedelta(seconds=20)).timestamp()
     assert session['soc_end_from_trip'] is True
-    assert session['soc_end_time']==(base+timedelta(seconds=80)).timestamp()
+    assert session['soc_end_time']==(base+timedelta(seconds=700)).timestamp()
 
     with connect(db) as c:
         c.execute("DELETE FROM samples WHERE captured=?",((base+timedelta(seconds=40)).timestamp(),))
     session=view.get('/api/trips',params=params).json()['stationary_energy_sessions'][0]
     assert session['soc_start_pct']==73 and session['soc_end_pct']==69
     assert session['soc_end_from_trip'] is True
-    assert session['soc_end_time']==(base+timedelta(seconds=80)).timestamp()
+    assert session['soc_end_time']==(base+timedelta(seconds=700)).timestamp()
     with connect(db) as c:
         c.execute("DELETE FROM samples WHERE captured=?",((base+timedelta(seconds=20)).timestamp(),))
     session=view.get('/api/trips',params=params).json()['stationary_energy_sessions'][0]
