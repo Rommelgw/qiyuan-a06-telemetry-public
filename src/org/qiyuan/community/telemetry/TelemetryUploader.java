@@ -650,7 +650,18 @@ final class TelemetryUploader {
     private void closeSocket() {
         java.net.Socket s = socket;
         socket = null;
-        if (s != null) try { s.close(); } catch (IOException ignored) {}
+        if (s == null) return;
+        if (android.os.Looper.myLooper() == main.getLooper()) {
+            Thread closer = new Thread(() -> closeSocketQuietly(s), "A06-upload-socket-close");
+            closer.setDaemon(true);
+            closer.start();
+        } else {
+            closeSocketQuietly(s);
+        }
+    }
+
+    private static void closeSocketQuietly(java.net.Socket socket) {
+        try { socket.close(); } catch (IOException ignored) {}
     }
 
     private void publish() {
