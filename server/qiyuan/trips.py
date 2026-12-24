@@ -71,7 +71,8 @@ def replenishments(rows, key, kind):
             dist = delta(start, row, 'odometer_km')
             elapsed = row['time'] - peak['time']
             # Allow a little driving to/from an offline garage, never a long drive.
-            limit = 10 if elapsed >= GAP and peak is start else .5
+            long_gap = elapsed >= GAP or (kind == 'fuel' and elapsed >= GAP - 60)
+            limit = 10 if long_gap and peak is start else .5
             if dist is not None and dist <= limit and v >= peak[key] and row['time']>peak['time']:
                 if v > peak[key]:
                     peak = row

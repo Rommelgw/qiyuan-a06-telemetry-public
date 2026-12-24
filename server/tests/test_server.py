@@ -925,6 +925,14 @@ def test_replenishment_ignores_packets_without_level_and_odometer():
     assert replenishments([row(0,km=100,fuel=20), row(60), row(1800,km=100,fuel=30)],
                           'fuel_pct','fuel')[0]['after'] == 30
 
+    fuel_rows = [row(0,km=2973.6,fuel=50), row(120,km=2974.2,fuel=50),
+                 row(240,km=2975.0,fuel=50), row(1413,km=2976.8,fuel=100),
+                 row(1587,km=2979.5,fuel=100)]
+    assert replenishments(fuel_rows,'fuel_pct','fuel') == [dict(
+        kind='fuel', start=240, end=1413, before=50, after=100, sample_id='1413')]
+    assert not replenishments([row(0,km=100,fuel=50), row(1173,km=111,fuel=100)],
+                              'fuel_pct','fuel')
+
 def test_trip_calendar():
     from qiyuan.trips import calendar_bounds
     from datetime import date
